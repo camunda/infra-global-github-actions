@@ -6,6 +6,7 @@
 #   #102  self-managed/1.0  3 days old   -> stale with the default 24h threshold
 #   #103  self-managed/1.1  1 hour old   -> only stale with a threshold of 1h or less
 #   #104  release/9.0       3 days old   -> never a backport target
+#   #106  self-managed/1.3  3 days old   -> same author, but not a backport (no "Backport of #N" in the body)
 # Open backport PRs opened by "camunda-hub-helper" (camunda-hub's backport bot), see below.
 set -euo pipefail
 
@@ -29,7 +30,13 @@ jq -n --arg old "$old" --arg recent "$recent" '
     labels: [],
     mergeable: "MERGEABLE"
   };
-  [pr(101; "stable/8.8"; $old), pr(102; "self-managed/1.0"; $old), pr(103; "self-managed/1.1"; $recent), pr(104; "release/9.0"; $old)]
+  [
+    pr(101; "stable/8.8"; $old),
+    pr(102; "self-managed/1.0"; $old),
+    pr(103; "self-managed/1.1"; $recent),
+    pr(104; "release/9.0"; $old),
+    (pr(106; "self-managed/1.3"; $old) | .body = "Automated dep-bump for **CVE-2026-0001**")
+  ]
 ' > "$dir/prs-backport-action.json"
 
 # camunda-hub's backport workflow opens its PRs as "camunda-hub-helper".

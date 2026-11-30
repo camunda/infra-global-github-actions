@@ -33,6 +33,7 @@ Test: [`.github/workflows/test-stale-backport-tracker.yml`](.github/workflows/te
 | `collect`: `stable/` and `self-managed/` prefixes, exact `target-branch`, threshold, backport authors, grouping and enrichment | camunda, camunda-hub | `run-tests.sh` "collect" checks, job `actions` |
 | `format-slack`: default and custom title, cc footer, clean report | same | `run-tests.sh` "format" checks, job `actions` |
 | `notify-github`: dry run (comment body, mentions), real writes, a failed comment or label fails the run | same | `run-tests.sh` "notify" checks, job `actions` |
+| `collect`: a PR by the backport author without a `Backport of #N` line is ignored | camunda-hub | `run-tests.sh` "collect" checks |
 | `collect`: camunda-hub's backport author (`camunda-hub-helper`) is found only through `backport_authors` | camunda-hub | `run-tests.sh` "collect" checks |
 
 Not covered, and an accepted risk pending sign-off by the maintainers:

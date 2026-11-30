@@ -74,15 +74,59 @@ A caller file is not enough on its own. These are set up outside this repository
 | `backport_authors` lists the login that opens the repository's backport PRs, if it is not a default (`camunda-hub-helper` for camunda-hub) | The caller |
 | The `stale-backport` label: created by the notifier when missing, so only the app's permission to create labels is needed | Automatic |
 
-camunda/camunda keeps today's behavior with its own values:
+camunda/camunda keeps today's behavior, including the safeguards for manual runs: a manual run is a dry run that posts nothing and touches no PR unless the person turns that on and types a Slack channel ID. Only the schedule posts to `#top-monorepo-ci`. Its dispatch inputs and the values it passes:
 
 ```yaml
+on:
+  schedule:
+  - cron: '0 6-18 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      target_branch:
+        description: 'Filter to a specific stable branch (e.g. "stable/8.8"). Leave empty for all.'
+        type: string
+        default: ''
+      dry_run:
+        description: 'Run in dry-run mode (no GitHub comments or labels will be created)'
+        type: boolean
+        default: true
+      notify_slack:
+        description: 'Post results to Slack'
+        type: boolean
+        default: false
+      notify_github:
+        description: 'Add comments to stale backport PRs'
+        type: boolean
+        default: false
+      stale_hours_threshold:
+        description: 'Hours after which a backport PR is considered stale'
+        type: string
+        default: '24'
+      slack_channel_id:
+        description: 'Slack channel ID to post the report to. Required for manual runs.'
+        type: string
+        default: ''
+      target_backport_pr:
+        description: 'TEST ONLY: restrict GitHub notifications to a single backport PR number'
+        type: string
+        default: ''
+
+jobs:
+  stale-backports:
+    # ...permissions, uses and secrets as above...
     with:
       repositories: camunda/camunda,camunda/zeebe-process-test
-      slack_channel_id_vault_key: SLACK_TOPMONOREPOCI_CHANNEL_ID
-      notify_github: true
+      slack_channel_id: ${{ inputs.slack_channel_id }}   # empty on a schedule
+      slack_channel_id_vault_key: ${{ github.event_name == 'schedule' && 'SLACK_TOPMONOREPOCI_CHANNEL_ID' || '' }}
+      notify_slack: ${{ github.event_name == 'schedule' || inputs.notify_slack }}
+      notify_github: ${{ github.event_name == 'schedule' || inputs.notify_github }}
       dry_run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+      target_branch: ${{ inputs.target_branch }}
+      stale_hours_threshold: ${{ inputs.stale_hours_threshold || '24' }}
+      target_backport_pr: ${{ inputs.target_backport_pr }}
 ```
+
+Use the same pattern in any other repository that has manual runs: the schedule turns the notifications on, a manual run turns them on only when asked.
 
 ## Inputs
 
@@ -102,12 +146,12 @@ camunda/camunda keeps today's behavior with its own values:
 | `backport_authors` | `backport-action,monorepo-devops-automation[bot]` | Logins that open backport PRs. |
 | `slack_cc` | engineering-operations subteam | Mention added to the "user map not available" warning. Empty for none. |
 | `github_app_vault_path`, `github_app_id_vault_key`, `github_app_private_key_vault_key` | camunda monorepo app (`MONOREPO_RELEASE_APP_*`) | The GitHub App that reads and notifies the PRs. It must be installed on every repository in `repositories`. |
-| `user_map_repository`, `user_map_app_id_vault_key`, `user_map_app_private_key_vault_key` | `camunda/monorepo-ci-data`, `MONOREPO_DEVOPS_AUTOMATION_APP_*` | Where the weekly `github-slack-user-map` artifact is downloaded from. |
+| `user_map_repository`, `user_map_vault_path`, `user_map_app_id_vault_key`, `user_map_app_private_key_vault_key` | `camunda/monorepo-ci-data`, `secret/data/products/camunda/ci/camunda`, `MONOREPO_DEVOPS_AUTOMATION_APP_*` | Where the weekly `github-slack-user-map` artifact is downloaded from, and the GitHub App that can read it. Separate from `github_app_*`, so a repository can use its own app for the PRs. If this app cannot log in, the report still posts, with plain names instead of Slack mentions and a warning. |
 | `slack_vault_path`, `slack_bot_token_vault_key` | `secret/data/products/camunda/ci/github-actions`, `SLACK_C8_MONOREPO_NOTIFICATIONS_BOT_TOKEN` | The Slack bot. It must be a member of the channel and able to pin there. |
 
 ## Notes
 
 - The workflow calls its composite actions by commit SHA, like every other reference in this repository, and Renovate keeps the pin current. Pin the workflow itself the same way: `@<sha>  # stale-backport-tracker-X.Y.Z`.
-- Backport PRs are found by author (`backport_authors`), by a `Backport of #N` line in their body, and by their base branch starting with `target_branch_prefix`.
+- A PR counts as a backport only if it is opened by one of `backport_authors`, targets a branch starting with `target_branch_prefix`, and has a `Backport of #N` line in its body. A backport author's other PRs, such as automated dependency bumps, are ignored.
 - A comment is renewed after two days (deleted and recreated, so the mention notifies again). Between two renewals the PR is skipped.
 - `observe-build-status`, which camunda/camunda ran inside its own copy, is not part of the shared workflow. A caller that wants it adds a job with `needs:` on the tracker job.

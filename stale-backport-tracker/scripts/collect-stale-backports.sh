@@ -95,7 +95,10 @@ for repo in "${REPO_LIST[@]}"; do
   done
 
   # The "base:" search qualifier is not a reliable prefix match, so enforce the prefix here.
-  jq --arg prefix "$branch_prefix_filter" '[.[] | select(.baseRefName | startswith($prefix))]' \
+  # A backport author can also open PRs that are not backports (e.g. automated CVE dependency bumps),
+  # so only PRs with a "Backport of #N" line in the body count.
+  jq --arg prefix "$branch_prefix_filter" \
+    '[.[] | select((.baseRefName | startswith($prefix)) and ((.body // "") | test("Backport of #[0-9]+")))]' \
     "$TMPDIR_WORK/backport_prs_all.json" > "$TMPDIR_WORK/backport_prs.json"
 
   pr_count=$(jq 'length' "$TMPDIR_WORK/backport_prs.json")

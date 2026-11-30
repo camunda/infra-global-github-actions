@@ -50,6 +50,9 @@ check "TARGET_BRANCH overrides the prefix" "$(branches <<< "$exact")" "self-mana
 none=$(BACKPORT_AUTHORS="someone-else" bash "$scripts/collect-stale-backports.sh" 2>/dev/null)
 check "unknown author finds nothing" "$none" "[]"
 
+check "a PR by the backport author without 'Backport of #N' is not collected" \
+  "$(jq -r '[.[].backport_prs[].backport_pr_number] | map(select(. == 106)) | length' <<< "$short")" "0"
+
 hub_author=$(TARGET_BRANCH_PREFIX="self-managed/" BACKPORT_AUTHORS="camunda-hub-helper" bash "$scripts/collect-stale-backports.sh" 2>/dev/null)
 check "camunda-hub's backport author is found with backport_authors" "$(branches <<< "$hub_author")" "self-managed/1.2"
 hub_default=$(TARGET_BRANCH_PREFIX="self-managed/" bash "$scripts/collect-stale-backports.sh" 2>/dev/null)

@@ -90,13 +90,18 @@ on:
         required: false
         default: 'camunda/monorepo-ci-data'
         type: string
+      user_map_vault_path:
+        description: Vault path of the GitHub App that can download that artifact. Separate from `github_app_vault_path`, so a caller can use its own app for the PRs and keep the shared user map.
+        required: false
+        default: 'secret/data/products/camunda/ci/camunda'
+        type: string
       user_map_app_id_vault_key:
-        description: Vault key (under `github_app_vault_path`) of the ID of the GitHub App that can download that artifact.
+        description: Vault key (under `user_map_vault_path`) of the ID of the GitHub App that can download that artifact.
         required: false
         default: 'MONOREPO_DEVOPS_AUTOMATION_APP_ID'
         type: string
       user_map_app_private_key_vault_key:
-        description: Vault key (under `github_app_vault_path`) of that GitHub App's private key.
+        description: Vault key (under `user_map_vault_path`) of that GitHub App's private key.
         required: false
         default: 'MONOREPO_DEVOPS_AUTOMATION_APP_PRIVATE_KEY'
         type: string
@@ -263,12 +268,14 @@ jobs:
 
     - name: Generate GitHub token
       id: github-token
+      # Only for the user map. Without a token the download below is skipped and the report falls back to plain names.
+      continue-on-error: true
       uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@6644ac7ceab8e1b32359cc25a5161c46156fc319  # generate-github-app-token-from-vault-secrets-1.3.0
       with:
         github-app-id-vault-key: ${{ inputs.user_map_app_id_vault_key }}
-        github-app-id-vault-path: ${{ inputs.github_app_vault_path }}
+        github-app-id-vault-path: ${{ inputs.user_map_vault_path }}
         github-app-private-key-vault-key: ${{ inputs.user_map_app_private_key_vault_key }}
-        github-app-private-key-vault-path: ${{ inputs.github_app_vault_path }}
+        github-app-private-key-vault-path: ${{ inputs.user_map_vault_path }}
         vault-auth-method: jwt
         vault-auth-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
         vault-auth-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
@@ -317,12 +324,13 @@ jobs:
         # (camunda/monorepo-ci-data by default) and stored as the "github-slack-user-map" artifact.
         # It resolves Slack custom profile fields (GitHub username) into a JSON mapping of
         # GitHub login → {slack_id, display_name, real_name}.
-        if gh run download --repo "$USER_MAP_REPOSITORY" --name github-slack-user-map --dir /tmp/map 2>/dev/null; then
+        # No token (the user map app could not log in) takes the same fallback as a missing artifact.
+        if [[ -n "$GH_TOKEN" ]] && gh run download --repo "$USER_MAP_REPOSITORY" --name github-slack-user-map --dir /tmp/map 2>/dev/null; then
           cp /tmp/map/github-slack-user-map.json /tmp/slack-user-map.json
           echo "Downloaded map with $(jq 'length' /tmp/slack-user-map.json) entries"
           echo "SLACK_USER_MAP_FALLBACK=false" >> "$GITHUB_ENV"
         else
-          echo "⚠️ No GitHub-Slack user map artifact found — Slack mentions will use fallback" >&2
+          echo "⚠️ No GitHub-Slack user map available (no token or no artifact) — Slack mentions will use fallback" >&2
           echo '{}' > /tmp/slack-user-map.json
           echo "SLACK_USER_MAP_FALLBACK=true" >> "$GITHUB_ENV"
         fi
