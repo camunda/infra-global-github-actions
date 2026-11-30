@@ -94,7 +94,7 @@ jobs:
 
   # TMP: dry run of the reusable workflow from this PR. Remove before merging.
   tmp-dry-run:
-    name: TMP dry run of the reusable workflow
+    name: TMP dry run
     permissions:
       id-token: write
     uses: ./.github/workflows/stale-backport-tracker.yml
@@ -104,10 +104,8 @@ jobs:
       VAULT_JWT_PATH: ${{ secrets.VAULT_JWT_PATH }}
       VAULT_JWT_AUDIENCE: ${{ secrets.VAULT_JWT_AUDIENCE }}
     with:
-      repositories: camunda/camunda-hub
-      target_branch_prefix: self-managed/
-      backport_authors: camunda-hub-helper
-      slack_channel_id: C0000000000  # dummy: a dry run does not read the Slack secrets from Vault
+      repositories: camunda/camunda,camunda/zeebe-process-test
+      slack_channel_id_vault_key: SLACK_TOPMONOREPOCI_CHANNEL_ID
       notify_slack: true
       notify_github: true
       dry_run: true

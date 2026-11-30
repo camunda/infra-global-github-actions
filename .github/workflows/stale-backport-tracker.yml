@@ -131,7 +131,7 @@ jobs:
   # GitHub drops a job output that contains the value of any masked secret, and the Vault URL
   # shares substrings with every PR URL in `stale_data`.
   collect:
-    name: Collect stale backport PRs
+    name: Collect stale PRs
     runs-on: ubuntu-slim
     timeout-minutes: 10
     permissions:
@@ -179,7 +179,7 @@ jobs:
   # "no stale backports". The consumers wait for this check, so a missing payload fails the run instead of
   # producing a clean report.
   validate:
-    name: Validate collected data
+    name: Validate data
     needs: collect
     runs-on: ubuntu-slim
     timeout-minutes: 2
@@ -204,7 +204,7 @@ jobs:
         echo "Collected data is complete: ${count} stale backport PR(s)"
 
   notify-github:
-    name: Notify on GitHub PRs
+    name: Notify GitHub PRs
     needs: [collect, validate]
     if: needs.collect.outputs.has_stale == 'true' && inputs.notify_github
     runs-on: ubuntu-slim
@@ -279,8 +279,9 @@ jobs:
 
     - name: Get Slack secrets from Vault
       id: secrets
-      # A dry run never posts, so it needs the bot token only to look up a channel ID that was not given as an input.
-      if: ${{ !(inputs.dry_run && inputs.slack_channel_id != '') }}
+      # A dry run reads the channel (find step) but never writes. Where the caller's Vault role cannot read the Slack
+      # secrets yet, a dry run still shows the report; the find step then reports that Slack could not be read.
+      continue-on-error: ${{ inputs.dry_run }}
       uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc  # v4.0.0
       with:
         url: ${{ secrets.VAULT_ADDR }}
@@ -356,7 +357,7 @@ jobs:
 
     - name: Find existing Slack message to update
       id: find-message
-      if: ${{ !inputs.dry_run }}
+      # Read-only (conversations.history, pins.list), so it also runs in a dry run.
       continue-on-error: true
       env:
         SLACK_BOT_TOKEN: ${{ steps.secrets.outputs.SLACK_BOT_TOKEN }}
@@ -373,6 +374,8 @@ jobs:
         echo "API ok: $(echo "$response" | jq -r '.ok')" >&2
         echo "API error: $(echo "$response" | jq -r '.error // "none"')" >&2
         echo "Messages count: $(echo "$response" | jq '[(.messages // [])] | length')" >&2
+        echo "api_ok=$(echo "$response" | jq -r '.ok // "false"')" >> "$GITHUB_OUTPUT"
+        echo "api_error=$(echo "$response" | jq -r '.error // "none"')" >> "$GITHUB_OUTPUT"
 
         # Find the most recent message from this bot containing the report title
         message_ts=$(echo "$response" | jq -r --arg title "$REPORT_TITLE" '
@@ -407,6 +410,32 @@ jobs:
           echo "found=false" >> "$GITHUB_OUTPUT"
           echo "is_pinned=false" >> "$GITHUB_OUTPUT"
         fi
+
+    - name: Show what the Slack steps would do (dry run)
+      if: inputs.dry_run
+      env:
+        API_OK: ${{ steps.find-message.outputs.api_ok }}
+        API_ERROR: ${{ steps.find-message.outputs.api_error }}
+        FOUND: ${{ steps.find-message.outputs.found }}
+        MESSAGE_TS: ${{ steps.find-message.outputs.message_ts }}
+        IS_PINNED: ${{ steps.find-message.outputs.is_pinned }}
+      run: |
+        {
+          echo ""
+          echo "### What a real run would do in Slack"
+          echo ""
+          if [[ "$API_OK" != "true" ]]; then
+            echo "⚠️ Slack could not be read (\`${API_ERROR:-no token or no response}\`), so the existing report is unknown."
+            echo "Check that the Vault role can read the Slack secrets, and that the bot is in the channel with the history and pins read scopes."
+          elif [[ "$FOUND" == "true" ]]; then
+            echo "- Update the existing report \`${MESSAGE_TS}\` in place."
+            if [[ "$IS_PINNED" == "true" ]]; then echo "- It is already pinned."; else echo "- Pin it."; fi
+          else
+            echo "- Post a new report, pin it, then unpin the earlier reports with this title."
+          fi
+          echo ""
+          echo "Nothing was posted, updated, pinned or unpinned."
+        } >> "$GITHUB_STEP_SUMMARY"
 
     - name: Update existing Slack message
       if: ${{ !inputs.dry_run && steps.find-message.outputs.found == 'true' }}
@@ -510,7 +539,7 @@ jobs:
         done
 
   summary:
-    name: Generate workflow summary
+    name: Summary
     needs: [collect, validate]
     if: always()
     runs-on: ubuntu-latest
