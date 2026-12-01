@@ -30,8 +30,16 @@ inputs:
   build_args:
     description: Docker build args to append to `docker build` command.
     required: false
+  tags:
+    description: Metadata-action tag rules. Defaults to Git reference tags and latest on the default branch.
+    required: false
+    default: |
+      type=ref,event=branch
+      type=ref,event=tag
+      type=ref,event=pr
+      type=raw,value=latest,enable={{is_default_branch}}
   extra_tags:
-    description: Extra tags that the image should get
+    description: Metadata-action tag rules appended to tags.
     required: false
   force_push:
     description: Allow overwriting the push behaviour by setting it to 'true'
@@ -136,10 +144,7 @@ runs:
         latest=false
       # See https://github.com/docker/metadata-action#tags-input=
       tags: |
-        type=ref,event=branch
-        type=ref,event=tag
-        type=ref,event=pr
-        type=raw,value=latest,enable={{is_default_branch}}
+        ${{ inputs.tags }}
         ${{ inputs.extra_tags }}
 
   # See README.md for explained cases when we push
