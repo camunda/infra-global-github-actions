@@ -104,8 +104,10 @@ jobs:
       VAULT_JWT_PATH: ${{ secrets.VAULT_JWT_PATH }}
       VAULT_JWT_AUDIENCE: ${{ secrets.VAULT_JWT_AUDIENCE }}
     with:
-      repositories: camunda/camunda,camunda/zeebe-process-test
-      slack_channel_id_vault_key: SLACK_TOPMONOREPOCI_CHANNEL_ID
+      repositories: camunda/camunda-hub
+      target_branch_prefix: self-managed/
+      backport_authors: camunda-hub-helper
+      slack_channel_id: C0000000000  # dummy: replace with a test channel ID to also check the read-only Slack lookup
       notify_slack: true
       notify_github: true
       dry_run: true
