@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.5 (2026-12-02)
+
+## What's Changed
+* feat(renovate-preset): track release pins in all YAML files by @clementnero in https://github.com/camunda/infra-global-github-actions/pull/932
+* docs: use SHA-pin placeholders in usage examples by @clementnero in https://github.com/camunda/infra-global-github-actions/pull/933
+* feat(add-to-monorepo-os): add pull requests a pilot user is assigned to by @cmur2 in https://github.com/camunda/infra-global-github-actions/pull/945
+* chore(renovate): automerge self-pinned maintenance actions by @kellervater in https://github.com/camunda/infra-global-github-actions/pull/942
+* chore(deps): update dependency camunda/infra-global-github-actions/configure-maintenance-pull-request to v1.0.2 by @renovate[bot] in https://github.com/camunda/infra-global-github-actions/pull/935
+* chore(deps): update dependency camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets to v1.3.1 by @renovate[bot] in https://github.com/camunda/infra-global-github-actions/pull/936
+* docs(generate-github-app-token-from-vault-secrets): drop the deprecated AppRole usage example by @kellervater in https://github.com/camunda/infra-global-github-actions/pull/944
+
+
+**Full Changelog**: https://github.com/camunda/infra-global-github-actions/compare/fossa-1.1.4...fossa-1.1.5
+
 ## 1.1.4 (2026-11-28)
 
 ## What's Changed
