@@ -1,0 +1,17 @@
+---
+name: Fixture
+description: Fixture for the renovate-infra-tools.json5 test.
+
+runs:
+  using: composite
+  steps:
+  - name: Install tools
+    uses: camunda/infra-global-github-actions/infra-tools@405ecc95af077cd030bfe3249511e802fd9e4585
+    with:
+      tools: |
+        jq@1.8.2
+      tool-cache: |
+        node@26.14.0
+  - name: Done
+    run: echo done
+    shell: bash

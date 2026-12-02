@@ -20,6 +20,17 @@ Test: [`.github/workflows/test-renovate-preset.yml`](.github/workflows/test-reno
 
 Not covered: the `github-tags` lookup and the update Renovate proposes (needs a token and the network).
 
+### Renovate preset for tool versions (`renovate-infra-tools.json5`)
+
+Test: [`.github/workflows/test-renovate-infra-tools.yml`](.github/workflows/test-renovate-infra-tools.yml), running [`tests/renovate-infra-tools/test.sh`](tests/renovate-infra-tools/test.sh) in the Renovate image. It runs `renovate --platform=local --dry-run=lookup` with only the preset on the fixtures in `tests/renovate-infra-tools/`, with its datasource URL pointing to a local server that serves the versions of `jq` and `node`, and asserts the selectors it tracks, the versioning of each tool and the updates it proposes.
+
+| Usage path | Consumers | Covered by |
+|---|---|---|
+| Recursive regex manager: exact `<tool>@<version>` lines in the `tools` and `tool-cache` inputs of the `infra-tools` step, as a block or on one line, in workflows and `action.yml`; no match for version prefixes, other actions' inputs and text outside the inputs | repositories using the `infra-tools` action | `test.sh` dependency assertions |
+| `custom.infra-tools` datasource and versioning per tool (`node` semver, `jq` loose) | same | `test.sh` update assertions |
+
+Not covered: the real `https://camunda.github.io/infra-tools/<tool>.json` files (deployed by the release of `camunda/infra-tools`, not by this repository) and the pull requests Renovate opens (the local platform opens none).
+
 ### infra-tools action (`infra-tools`)
 
 Test: [`.github/workflows/test-infra-tools.yml`](.github/workflows/test-infra-tools.yml). The files of `infra-tools/` are synced from `camunda/infra-tools` (see [`infra-tools/SYNC.md`](infra-tools/SYNC.md)), where the action is tested against a fake registry.
