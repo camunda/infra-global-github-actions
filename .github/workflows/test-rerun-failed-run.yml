@@ -38,7 +38,15 @@ jobs:
             do_GET = do_POST = do_PUT = record
         http.server.HTTPServer(("127.0.0.1", 8200), Handler).serve_forever()
         PY
-        for _ in $(seq 1 20); do curl -s -o /dev/null http://127.0.0.1:8200/ready && break; sleep 0.5; done
+        for _ in $(seq 1 20); do
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8200/ready || true)
+          [[ "${code}" == "500" ]] && break
+          sleep 0.5
+        done
+        if [[ ! -s "${RUNNER_TEMP}/vault-requests" ]]; then
+          echo "::error::the stub Vault did not record the readiness request"
+          exit 1
+        fi
         rm -f "${RUNNER_TEMP}/vault-requests"
     - name: Default method with only AppRole inputs
       id: default-approle-inputs
