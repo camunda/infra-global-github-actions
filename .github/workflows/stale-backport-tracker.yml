@@ -115,6 +115,11 @@ on:
         required: false
         default: 'SLACK_C8_MONOREPO_NOTIFICATIONS_BOT_TOKEN'
         type: string
+      pin_report:
+        description: Pin the Slack report. Set to false to only post and update it, for example for a test message in a channel that has its own pinned report.
+        required: false
+        default: true
+        type: boolean
     secrets:
       VAULT_ADDR:
         required: true
@@ -427,6 +432,7 @@ jobs:
         FOUND: ${{ steps.find-message.outputs.found }}
         MESSAGE_TS: ${{ steps.find-message.outputs.message_ts }}
         IS_PINNED: ${{ steps.find-message.outputs.is_pinned }}
+        PIN_REPORT: ${{ inputs.pin_report }}
       run: |
         {
           echo ""
@@ -437,7 +443,10 @@ jobs:
             echo "Check that the Vault role can read the Slack secrets, and that the bot is in the channel with the history and pins read scopes."
           elif [[ "$FOUND" == "true" ]]; then
             echo "- Update the existing report \`${MESSAGE_TS}\` in place."
-            if [[ "$IS_PINNED" == "true" ]]; then echo "- It is already pinned."; else echo "- Pin it."; fi
+            if [[ "$PIN_REPORT" != "true" ]]; then echo "- Not pinned: \`pin_report\` is off.";
+            elif [[ "$IS_PINNED" == "true" ]]; then echo "- It is already pinned."; else echo "- Pin it."; fi
+          elif [[ "$PIN_REPORT" != "true" ]]; then
+            echo "- Post a new report. It is not pinned (\`pin_report\` is off), and no pin is removed."
           else
             echo "- Post a new report, pin it, then unpin the earlier reports with this title."
           fi
@@ -459,7 +468,7 @@ jobs:
           blocks: ${{ steps.format.outputs.blocks }}
 
     - name: Pin existing Slack message if not already pinned
-      if: ${{ !inputs.dry_run && steps.find-message.outputs.found == 'true' && steps.find-message.outputs.is_pinned == 'false' }}
+      if: ${{ !inputs.dry_run && inputs.pin_report && steps.find-message.outputs.found == 'true' && steps.find-message.outputs.is_pinned == 'false' }}
       continue-on-error: true
       env:
         SLACK_BOT_TOKEN: ${{ steps.secrets.outputs.SLACK_BOT_TOKEN }}
@@ -490,7 +499,7 @@ jobs:
 
     - name: Pin new Slack message
       id: pin-new
-      if: ${{ !inputs.dry_run && steps.find-message.outputs.found != 'true' }}
+      if: ${{ !inputs.dry_run && inputs.pin_report && steps.find-message.outputs.found != 'true' }}
       continue-on-error: true
       env:
         SLACK_BOT_TOKEN: ${{ steps.secrets.outputs.SLACK_BOT_TOKEN }}
