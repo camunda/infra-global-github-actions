@@ -64,34 +64,6 @@ jobs:
         repositories: ${{ github.repository }}  # Optional, defaults to current repository
 ```
 
-#### 🚫 Deprecated: AppRole authentication
-
-AppRole emits a warning annotation and will be removed ([team-infrastructure#1076](https://github.com/camunda/team-infrastructure/issues/1076)).
-
-```yaml
----
-name: example
-on:
-  pull_request:
-jobs:
-  configure-pr:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@<sha> # <family>-X.Y.Z
-      with:
-        github-app-id-vault-key: THE_KEY_NAME_OF_THE_VAULT_SECRET_STORING_THE_APP_ID
-        github-app-id-vault-path: the/path/of/the/vault/secret/storing/the/app/id
-        github-app-private-key-vault-key: THE_KEY_NAME_OF_THE_VAULT_SECRET_STORING_THE_APP_PRIVATE_KEY
-        github-app-private-key-vault-path: the/path/of/the/vault/secret/storing/the/app/private/key
-        vault-auth-method: approle
-        vault-auth-role-id: ${{ secrets.VAULT_ROLE_ID }}
-        vault-auth-secret-id: ${{ secrets.VAULT_SECRET_ID }}
-        vault-url: ${{ secrets.VAULT_ADDR }}
-        skip-token-revoke: false  # Optional, defaults to false if omitted
-        owner: ${{ github.repository_owner }}  # Optional, defaults to current repository owner
-        repositories: ${{ github.repository }}  # Optional, defaults to current repository
-```
-
 ### Token Generation
 
 The generated token is created using the [create-github-app-token](https://github.com/actions/create-github-app-token/) action. For more details on how the token is generated and its use, please refer to the documentation of the create-github-app-token action.
