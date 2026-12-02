@@ -80,6 +80,8 @@ jobs:
         echo "Both invalid input combinations were rejected before any Vault request."
 
   flaky:
+    # Forked pull requests get no OIDC token for `retry`, so `flaky` must not fail there
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions: {}
@@ -96,8 +98,8 @@ jobs:
 
   retry:
     needs: flaky
-    # Forked pull requests get no OIDC token and no Vault secrets
-    if: failure() && github.event.pull_request.head.repo.full_name == github.repository
+    # Only after the intended first-attempt failure of `flaky` (skipped on forks)
+    if: failure() && needs.flaky.result == 'failure'
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
