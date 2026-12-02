@@ -1,5 +1,11 @@
-# Critical paths of the infra-tools action: the keys and the minimum release that consumers trust, the action and its script.
+# Critical paths of the infra-tools action: the keys and the minimum release that consumers trust, the action and its script,
+# and the checks and the Renovate preset that guard them (a changed check could let a bad key through).
 # The `main` ruleset requires a review from the infra maintenance DRI on changes to them (code owner review).
 # Nothing else is owned here, so the other actions are unaffected.
-/.github/CODEOWNERS  @camunda/infra-maintenance-dri
-/infra-tools/**      @camunda/infra-maintenance-dri
+/.github/CODEOWNERS                                @camunda/infra-maintenance-dri
+/infra-tools/**                                    @camunda/infra-maintenance-dri
+/.github/workflows/test-infra-tools.yml            @camunda/infra-maintenance-dri
+/.github/workflows/test-renovate-infra-tools.yml   @camunda/infra-maintenance-dri
+/tests/infra-tools/**                              @camunda/infra-maintenance-dri
+/tests/renovate-infra-tools/**                     @camunda/infra-maintenance-dri
+/renovate-infra-tools.json5                        @camunda/infra-maintenance-dri
