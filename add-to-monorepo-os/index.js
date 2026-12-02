@@ -62,11 +62,19 @@ function decide(eventName, payload, roster = ROSTER) {
         // A team request carries requested_team instead and names no person.
         if (!has(payload.requested_reviewer?.login)) return { skip: "requested reviewer is not a pilot user" };
         return { contentId: pr.node_id, days: PR_DAYS, reset: true };
+      case "assigned":
+        // A pull request opened by a bot or an outsider for a pilot user only names them once they are assigned.
+        if (!has(payload.assignee?.login)) return { skip: `assignee ${payload.assignee?.login} is not a pilot user` };
+        return { contentId: pr.node_id, days: PR_DAYS, reset: false };
       case "opened":
       case "reopened":
       case "ready_for_review": {
-        const involved = [pr.user?.login, ...(pr.requested_reviewers ?? []).map((r) => r.login)];
-        if (!involved.some(has)) return { skip: "no pilot user authored it or is requested to review" };
+        const involved = [
+          pr.user?.login,
+          ...(pr.assignees ?? []).map((a) => a.login),
+          ...(pr.requested_reviewers ?? []).map((r) => r.login),
+        ];
+        if (!involved.some(has)) return { skip: "no pilot user authored it, is assigned or is requested to review" };
         return {
           contentId: pr.node_id,
           days: PR_DAYS,
@@ -106,6 +114,7 @@ function backfillSearches(repository, login) {
   return [
     { q: `repo:${repository} is:issue is:open assignee:${login}`, days: ISSUE_DAYS },
     { q: `repo:${repository} is:pr is:open draft:false author:${login}`, days: PR_DAYS },
+    { q: `repo:${repository} is:pr is:open draft:false assignee:${login}`, days: PR_DAYS },
     { q: `repo:${repository} is:pr is:open draft:false user-review-requested:${login}`, days: PR_DAYS },
   ];
 }

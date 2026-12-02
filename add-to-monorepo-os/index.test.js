@@ -70,6 +70,32 @@ test("a pull request leaving draft with a pilot user already requested is added 
   assert.equal(decision.assign, undefined);
 });
 
+test("a pull request is added with 2 days if empty when a pilot user is assigned", () => {
+  const payload = { action: "assigned", repository, pull_request: pr({ user: user("claude[bot]") }), assignee: user("PILOT") };
+  assert.deepEqual(decide("pull_request", payload, ROSTER), { contentId: "PR_1", days: 2, reset: false });
+});
+
+test("a pull request assigned to someone else, or still a draft, is skipped", () => {
+  const outsider = { action: "assigned", repository, pull_request: pr(), assignee: user("outsider") };
+  assert.ok(decide("pull_request", outsider, ROSTER).skip);
+  const draft = { action: "assigned", repository, pull_request: pr({ draft: true }), assignee: user("pilot") };
+  assert.ok(decide("pull_request", draft, ROSTER).skip);
+});
+
+test("a bot's pull request leaving draft with a pilot user already assigned is added without assigning anyone", () => {
+  const payload = {
+    action: "ready_for_review",
+    repository,
+    pull_request: pr({ user: user("claude[bot]"), assignees: [user("pilot")] }),
+  };
+  assert.deepEqual(decide("pull_request", payload, ROSTER), {
+    contentId: "PR_1",
+    days: 2,
+    reset: false,
+    assign: undefined,
+  });
+});
+
 test("draft and closed pull requests are skipped", () => {
   const draft = { action: "review_requested", pull_request: pr({ draft: true }), requested_reviewer: user("pilot") };
   assert.ok(decide("pull_request", draft, ROSTER).skip);
@@ -95,12 +121,13 @@ test("a non-approving review, or an approval of an outsider's pull request, is s
   assert.ok(decide("pull_request_review", outsider, ROSTER).skip);
 });
 
-test("backfill searches open assigned issues, and authored and directly review-requested non-draft pull requests", () => {
+test("backfill searches open assigned issues, and authored, assigned and directly review-requested non-draft pull requests", () => {
   assert.deepEqual(
     backfillSearches("camunda/x", "pilot").map((s) => [s.q, s.days]),
     [
       ["repo:camunda/x is:issue is:open assignee:pilot", 10],
       ["repo:camunda/x is:pr is:open draft:false author:pilot", 2],
+      ["repo:camunda/x is:pr is:open draft:false assignee:pilot", 2],
       ["repo:camunda/x is:pr is:open draft:false user-review-requested:pilot", 2],
     ],
   );
