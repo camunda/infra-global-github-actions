@@ -33,3 +33,16 @@ Test: [`.github/workflows/test-preview-env.yml`](.github/workflows/test-preview-
 Not covered: Teleport and Kubernetes events on failure, the GitHub environment deletion (needs `administration:write`), and `argocd-delete-applications` (not in the Renovate bump).
 
 The `infra-actions-previews` Argo CD project and its token are defined in `camunda/infra-core`. The token lives in Vault at `secret/products/infra/ci/infra-actions-previews` (key `ARGOCD_TOKEN`).
+
+### Self-pinned actions (`camunda/infra-global-github-actions/*`)
+
+This repository's own workflows pin its actions as `@<sha> # <family>-X.Y.Z`; Renovate bumps them via `renovate-action-versions.json5`.
+
+| Pinned family | Used in | Runs on the bump PR | Automerge |
+|---|---|---|---|
+| `configure-maintenance-pull-request` | `maintenance.yml` | yes (`pull_request: opened, labeled`) | major, minor, patch |
+| `generate-github-app-token-from-vault-secrets` | `maintenance.yml`, `add-to-monorepo-os.yml` | yes, via `maintenance.yml` (Vault JWT login and token mint) | major, minor, patch |
+| `pull-request` (`validate-title`, `release`, `automerge`) | `validate-title.yml`, `release.yml`, `automerge.yml` | only `validate-title`; `release` runs on push to `main`, `automerge` on a weekly cron | manual |
+| `add-to-monorepo-os` | `add-to-monorepo-os.yml` | no (pilot users only; unit tests cover HEAD, not the pin) | manual |
+
+Automerge for the last two needs a PR-time test of the pinned action first.
