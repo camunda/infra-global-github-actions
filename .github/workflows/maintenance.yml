@@ -6,6 +6,7 @@ on:
     types:
     - labeled
     - opened
+    - synchronize
 
 jobs:
   configure-pr:

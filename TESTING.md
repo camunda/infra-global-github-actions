@@ -40,8 +40,8 @@ This repository's own workflows pin its actions as `@<sha> # <family>-X.Y.Z`; Re
 
 | Pinned family | Used in | Runs on the bump PR | Automerge |
 |---|---|---|---|
-| `configure-maintenance-pull-request` | `maintenance.yml` | yes (`pull_request: opened, labeled`) | major, minor, patch |
-| `generate-github-app-token-from-vault-secrets` | `maintenance.yml`, `add-to-monorepo-os.yml` | yes, via `maintenance.yml` (Vault JWT login and token mint) | major, minor, patch |
+| `configure-maintenance-pull-request` | `maintenance.yml` | yes (`pull_request: opened, labeled, synchronize`); label, project and reviewer are applied on `opened` only | major, minor, patch |
+| `generate-github-app-token-from-vault-secrets` | `maintenance.yml`, `add-to-monorepo-os.yml` | yes, on every push via `maintenance.yml` (Vault JWT login and token mint) | major, minor, patch |
 | `pull-request` (`validate-title`, `release`, `automerge`) | `validate-title.yml`, `release.yml`, `automerge.yml` | only `validate-title`; `release` runs on push to `main`, `automerge` on a weekly cron | manual |
 | `add-to-monorepo-os` | `add-to-monorepo-os.yml` | no (pilot users only; unit tests cover HEAD, not the pin) | manual |
 
