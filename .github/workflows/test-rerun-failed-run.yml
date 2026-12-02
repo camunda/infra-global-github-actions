@@ -1,0 +1,121 @@
+---
+# Input validation of rerun-failed-run, plus an end-to-end test: a job fails once with a marker message, the action (default Vault auth method) dispatches retry-worfklow-run.yml, which finds the marker and reruns the failed job. Attempt 1 of this run is red by design; the check turns green when attempt 2 passes.
+name: Test rerun-failed-run
+
+on:
+  pull_request:
+    paths:
+    - 'rerun-failed-run/**'
+    - '.github/workflows/test-rerun-failed-run.yml'
+
+permissions: {}
+
+env:
+  MARKER: rerun-failed-run-test-marker-5f1c2a
+
+jobs:
+  validate:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+    - name: Checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - name: Start a stub Vault that records every request
+      run: |
+        python3 - <<'PY' > /dev/null 2>&1 &
+        import http.server, os
+        log = os.path.join(os.environ["RUNNER_TEMP"], "vault-requests")
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def record(self):
+                with open(log, "a") as f:
+                    f.write(f"{self.command} {self.path}\n")
+                self.send_response(500)
+                self.end_headers()
+            do_GET = do_POST = do_PUT = record
+        http.server.HTTPServer(("127.0.0.1", 8200), Handler).serve_forever()
+        PY
+        for _ in $(seq 1 20); do curl -s -o /dev/null http://127.0.0.1:8200/ready && break; sleep 0.5; done
+        rm -f "${RUNNER_TEMP}/vault-requests"
+    - name: Default method with only AppRole inputs
+      id: default-approle-inputs
+      continue-on-error: true
+      uses: ./rerun-failed-run
+      with:
+        run-id: ${{ github.run_id }}
+        repository: ${{ github.repository }}
+        vault-addr: http://127.0.0.1:8200
+        vault-role-id: not-a-role-id
+        vault-secret-id: not-a-secret-id
+    - name: AppRole method with JWT inputs
+      id: approle-with-jwt-inputs
+      continue-on-error: true
+      uses: ./rerun-failed-run
+      with:
+        run-id: ${{ github.run_id }}
+        repository: ${{ github.repository }}
+        vault-addr: http://127.0.0.1:8200
+        vault-auth-method: approle
+        vault-role-id: not-a-role-id
+        vault-secret-id: not-a-secret-id
+        vault-jwt-path: not-a-path
+        vault-jwt-role: not-a-role
+        vault-jwt-audience: not-an-audience
+    - name: Assert both calls were rejected before any Vault login
+      env:
+        DEFAULT_APPROLE_INPUTS: ${{ steps.default-approle-inputs.outcome }}
+        APPROLE_WITH_JWT_INPUTS: ${{ steps.approle-with-jwt-inputs.outcome }}
+      run: |
+        set -euo pipefail
+        [[ "${DEFAULT_APPROLE_INPUTS}" == "failure" ]] || { echo "::error::default method accepted AppRole-only inputs (outcome ${DEFAULT_APPROLE_INPUTS})"; exit 1; }
+        [[ "${APPROLE_WITH_JWT_INPUTS}" == "failure" ]] || { echo "::error::approle accepted JWT inputs (outcome ${APPROLE_WITH_JWT_INPUTS})"; exit 1; }
+        if [[ -s "${RUNNER_TEMP}/vault-requests" ]]; then
+          echo "::error::the input validation let a call through to Vault:"
+          cat "${RUNNER_TEMP}/vault-requests"
+          exit 1
+        fi
+        echo "Both invalid input combinations were rejected before any Vault request."
+
+  flaky:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+    - name: Fail on the first attempt only
+      env:
+        ATTEMPT: ${{ github.run_attempt }}
+      run: |
+        if [[ "${ATTEMPT}" == "1" ]]; then
+          echo "::error::${MARKER}"
+          exit 1
+        fi
+        echo "Attempt ${ATTEMPT} passes."
+
+  retry:
+    needs: flaky
+    # Forked pull requests get no OIDC token and no Vault secrets
+    if: failure() && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write  # GitHub OIDC token for the Vault JWT login
+    steps:
+    - name: Checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - name: Rerun the failed job with the default Vault auth method
+      id: rerun
+      uses: ./rerun-failed-run
+      with:
+        run-id: ${{ github.run_id }}
+        repository: ${{ github.repository }}
+        error-messages: ${{ env.MARKER }}
+        vault-addr: ${{ secrets.VAULT_ADDR }}
+        vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
+        vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+        vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
