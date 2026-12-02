@@ -5,7 +5,7 @@ on:  # yamllint disable-line rule:truthy
   issues:
     types: [assigned]
   pull_request:
-    types: [opened, reopened, ready_for_review, review_requested]
+    types: [opened, reopened, ready_for_review, review_requested, assigned]
   pull_request_review:
     types: [submitted]
   # Backfill: adds every open item of pilot users in this repo that is not on the board yet.
