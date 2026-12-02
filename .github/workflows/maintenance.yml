@@ -44,7 +44,8 @@ jobs:
           exit 1
         fi
     - name: Assert the maintenance configuration was applied to the Renovate Pull Request
-      if: startsWith(github.head_ref, 'renovate/')
+      # `labeled` runs can overtake the `opened` run that adds the label
+      if: startsWith(github.head_ref, 'renovate/') && github.event.action != 'labeled'
       env:
         GH_TOKEN: ${{ steps.github-token.outputs.token }}
         REPOSITORY: ${{ github.repository }}
