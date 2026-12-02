@@ -48,7 +48,7 @@ jobs:
       contents: read
       id-token: write  # mint GitHub OIDC token for Vault JWT auth
     steps:
-    - uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@main
+    - uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@<sha> # <family>-X.Y.Z
       with:
         github-app-id-vault-key: THE_KEY_NAME_OF_THE_VAULT_SECRET_STORING_THE_APP_ID
         github-app-id-vault-path: the/path/of/the/vault/secret/storing/the/app/id
@@ -58,34 +58,6 @@ jobs:
         vault-auth-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
         vault-auth-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
         vault-auth-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-        vault-url: ${{ secrets.VAULT_ADDR }}
-        skip-token-revoke: false  # Optional, defaults to false if omitted
-        owner: ${{ github.repository_owner }}  # Optional, defaults to current repository owner
-        repositories: ${{ github.repository }}  # Optional, defaults to current repository
-```
-
-#### 🚫 Deprecated: AppRole authentication
-
-AppRole emits a warning annotation and will be removed ([team-infrastructure#1076](https://github.com/camunda/team-infrastructure/issues/1076)).
-
-```yaml
----
-name: example
-on:
-  pull_request:
-jobs:
-  configure-pr:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@main
-      with:
-        github-app-id-vault-key: THE_KEY_NAME_OF_THE_VAULT_SECRET_STORING_THE_APP_ID
-        github-app-id-vault-path: the/path/of/the/vault/secret/storing/the/app/id
-        github-app-private-key-vault-key: THE_KEY_NAME_OF_THE_VAULT_SECRET_STORING_THE_APP_PRIVATE_KEY
-        github-app-private-key-vault-path: the/path/of/the/vault/secret/storing/the/app/private/key
-        vault-auth-method: approle
-        vault-auth-role-id: ${{ secrets.VAULT_ROLE_ID }}
-        vault-auth-secret-id: ${{ secrets.VAULT_SECRET_ID }}
         vault-url: ${{ secrets.VAULT_ADDR }}
         skip-token-revoke: false  # Optional, defaults to false if omitted
         owner: ${{ github.repository_owner }}  # Optional, defaults to current repository owner

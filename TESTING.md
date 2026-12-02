@@ -10,6 +10,16 @@ Other repositories consume these actions directly from `main`. A broken action b
 
 ## How
 
+### Renovate preset (`renovate-action-versions.json5`)
+
+Test: [`.github/workflows/test-renovate-preset.yml`](.github/workflows/test-renovate-preset.yml), running [`tests/renovate-preset/test.sh`](tests/renovate-preset/test.sh) in the Renovate image. It runs `renovate --platform=local --dry-run=extract` with only the preset on the fixtures in `tests/renovate-preset/` and asserts the `pull-request-1.1.0` pin is extracted from a `.github/workflows/` workflow, a workflow outside `.github/` and an `action.yml`, and that `README.md` is not scanned.
+
+| Usage path | Consumers | Covered by |
+|---|---|---|
+| Custom manager file patterns and regex: family, version and digest extraction | every repository extending the preset | `test.sh` extraction assertions |
+
+Not covered: the `github-tags` lookup and the update Renovate proposes (needs a token and the network).
+
 ### Argo CD CLI (`quay.io/argoproj/argocd`)
 
 Test: [`.github/workflows/test-preview-env.yml`](.github/workflows/test-preview-env.yml), against the real Argo CD at `argocd.int.camunda.com`. It deploys a small chart (`preview-env/test/chart`: a Namespace and a ConfigMap, so destroying the app removes its namespace) into the `infra-actions-previews` project, asserts `Synced/Healthy`, syncs it, destroys it and asserts it is gone. It prints `argocd version` (client and server), so a client/server skew shows up in the run.
@@ -24,6 +34,7 @@ Not covered: Teleport and Kubernetes events on failure, the GitHub environment d
 
 The `infra-actions-previews` Argo CD project and its token are defined in `camunda/infra-core`. The token lives in Vault at `secret/products/infra/ci/infra-actions-previews` (key `ARGOCD_TOKEN`).
 
+<<<<<<< HEAD
 ### Stale backport tracker (`stale-backport-tracker`)
 
 Test: [`.github/workflows/test-stale-backport-tracker.yml`](.github/workflows/test-stale-backport-tracker.yml), offline, against a stub `gh` (`stale-backport-tracker/test/bin/gh`) that serves generated fixtures. The `scripts` job runs `stale-backport-tracker/test/run-tests.sh` over the collect, format and notify scripts. The `actions` job runs the three composite actions through the stub and asserts their outputs.
@@ -40,3 +51,34 @@ Not covered, and an accepted risk pending sign-off by the maintainers:
 
 - The reusable workflow `.github/workflows/stale-backport-tracker.yml`: Vault and GitHub App token steps, the Slack find, update, pin and unpin calls, and the real `gh` and Slack API behaviour (the `base:` search qualifier was checked against camunda/camunda and camunda-hub and matches both `stable/` and `self-managed/`; the post-filter stays as a safeguard). The Renovate bumps of `hashicorp/vault-action` and `slackapi/slack-github-action` are not automerged, because nothing here runs them against real Vault and Slack. The workflow calls its composite actions by commit SHA, so a pull request cannot exercise its own version of them. It is verified by a `dry_run: true` run from each caller, which prints the Slack blocks to the job summary and writes nothing.
 - The real Slack API.
+=======
+### Self-pinned actions (`camunda/infra-global-github-actions/*`)
+
+This repository's own workflows pin its actions as `@<sha> # <family>-X.Y.Z`; Renovate bumps them via `renovate-action-versions.json5`.
+
+| Pinned family | Used in | Runs on the bump PR | Automerge |
+|---|---|---|---|
+| `configure-maintenance-pull-request` | `maintenance.yml` | yes (`pull_request: opened, labeled, synchronize`); label, project and reviewer are applied on `opened` only | major, minor, patch |
+| `generate-github-app-token-from-vault-secrets` | `maintenance.yml`, `add-to-monorepo-os.yml` | yes, on every push via `maintenance.yml` (Vault JWT login and token mint) | major, minor, patch |
+| `pull-request` (`validate-title`, `release`, `automerge`) | `validate-title.yml`, `release.yml`, `automerge.yml` | only `validate-title`; `release` runs on push to `main`, `automerge` on a weekly cron | manual |
+| `add-to-monorepo-os` | `add-to-monorepo-os.yml` | no (pilot users only; unit tests cover HEAD, not the pin) | manual |
+
+`maintenance.yml` asserts the outcome: on every run the generated token reads this repository, and on `opened` and `synchronize` runs of Renovate PRs the `dependency-upgrade` label is set (and the `infra-maintenance-dri` team requested on `opened`).
+
+Automerge for `pull-request` and `add-to-monorepo-os` needs a PR-time test of the pinned action first:
+
+- `pull-request/release` runs release-please, which reads its config from the default branch and writes release PRs, so it cannot run safely on a pull request.
+- `add-to-monorepo-os` mints its token through a Vault role bound to `add-to-monorepo-os.yml`, so no other workflow here can run it.
+
+### Rerun failed run (`rerun-failed-run`)
+
+Test: [`.github/workflows/test-rerun-failed-run.yml`](.github/workflows/test-rerun-failed-run.yml). Attempt 1 of each run is red by design: the `flaky` job fails with a marker, and the check turns green once the rerun's attempt 2 passes.
+
+| Usage path | Consumers | Covered by |
+|---|---|---|
+| Vault input validation: default method with AppRole-only inputs, `approle` with JWT inputs | every caller | `validate` job, against a local stub Vault that must receive no request |
+| Default (`jwt`) Vault login, RETRIGGER app token, dispatch of `retry-worfklow-run.yml` | camunda, camunda-docs, camunda-optimize, infra-core, c8-multi-region and others | `retry` job |
+| `retry-worfklow-run.yml`: wait for the run, find the error message in the annotations, rerun the failed jobs | same | the second attempt of the run |
+
+Not covered: `notify-back-on-error`, `rerun-whole-workflow` and the `approle` login. The retry workflow and `check-annotations-and-logs` run from `main`, so a change to them is tested only after merge.
+>>>>>>> main
