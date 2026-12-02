@@ -1,0 +1,5 @@
+# Critical paths of the infra-tools action: the keys and the minimum release that consumers trust, the action and its script.
+# The `main` ruleset requires a review from the infra maintenance DRI on changes to them (code owner review).
+# Nothing else is owned here, so the other actions are unaffected.
+/.github/CODEOWNERS  @camunda/infra-maintenance-dri
+/infra-tools/**      @camunda/infra-maintenance-dri
