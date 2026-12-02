@@ -16,7 +16,7 @@ Retriggers failed GitHub Actions workflows, with optional error message filterin
 | `run-id` | Yes | - | Workflow run ID to retry |
 | `repository` | Yes | - | Repository in `owner/repo` format |
 | `vault-addr` | Yes | - | Vault URL |
-| `vault-auth-method` | No | `approle` | Vault auth method: `approle` or `jwt` |
+| `vault-auth-method` | No | `jwt` | Vault auth method: `jwt` or the deprecated `approle` |
 | `vault-role-id` | No | `''` | Deprecated. Vault role ID (required when `vault-auth-method=approle`) |
 | `vault-secret-id` | No | `''` | Deprecated. Vault secret ID (required when `vault-auth-method=approle`) |
 | `vault-jwt-path` | No | `''` | Vault JWT auth backend path (required when `vault-auth-method=jwt`) |
@@ -73,6 +73,7 @@ AppRole emits a warning annotation and will be removed ([team-infrastructure#107
     run-id: ${{ github.run_id }}
     repository: ${{ github.repository }}
     vault-addr: ${{ secrets.VAULT_ADDR }}
+    vault-auth-method: approle
     vault-role-id: ${{ secrets.VAULT_ROLE_ID }}
     vault-secret-id: ${{ secrets.VAULT_SECRET_ID }}
 ```

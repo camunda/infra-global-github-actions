@@ -51,3 +51,15 @@ Automerge for `pull-request` and `add-to-monorepo-os` needs a PR-time test of th
 
 - `pull-request/release` runs release-please, which reads its config from the default branch and writes release PRs, so it cannot run safely on a pull request.
 - `add-to-monorepo-os` mints its token through a Vault role bound to `add-to-monorepo-os.yml`, so no other workflow here can run it.
+
+### Rerun failed run (`rerun-failed-run`)
+
+Test: [`.github/workflows/test-rerun-failed-run.yml`](.github/workflows/test-rerun-failed-run.yml). Attempt 1 of each run is red by design: the `flaky` job fails with a marker, and the check turns green once the rerun's attempt 2 passes.
+
+| Usage path | Consumers | Covered by |
+|---|---|---|
+| Vault input validation: default method with AppRole-only inputs, `approle` with JWT inputs | every caller | `validate` job, against a local stub Vault that must receive no request |
+| Default (`jwt`) Vault login, RETRIGGER app token, dispatch of `retry-worfklow-run.yml` | camunda, camunda-docs, camunda-optimize, infra-core, c8-multi-region and others | `retry` job |
+| `retry-worfklow-run.yml`: wait for the run, find the error message in the annotations, rerun the failed jobs | same | the second attempt of the run |
+
+Not covered: `notify-back-on-error`, `rerun-whole-workflow` and the `approle` login. The retry workflow and `check-annotations-and-logs` run from `main`, so a change to them is tested only after merge.

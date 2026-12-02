@@ -24,9 +24,9 @@ inputs:
     description: The Vault URL for fetching secrets
     required: true
   vault-auth-method:
-    description: The method to use to authenticate with Vault (`approle` or `jwt`)
+    description: The method to use to authenticate with Vault (`jwt` or the deprecated `approle`)
     required: false
-    default: approle
+    default: jwt
   vault-role-id:
     description: Deprecated, use JWT. The Vault role ID for fetching secrets (required when `vault-auth-method` is `approle`)
     required: false
