@@ -45,7 +45,7 @@ This repository's own workflows pin its actions as `@<sha> # <family>-X.Y.Z`; Re
 | `pull-request` (`validate-title`, `release`, `automerge`) | `validate-title.yml`, `release.yml`, `automerge.yml` | only `validate-title`; `release` runs on push to `main`, `automerge` on a weekly cron | manual |
 | `add-to-monorepo-os` | `add-to-monorepo-os.yml` | no (pilot users only; unit tests cover HEAD, not the pin) | manual |
 
-`maintenance.yml` asserts the outcome on every run: the generated token reads this repository, and on Renovate PRs the `dependency-upgrade` label is set (and the `infra-maintenance-dri` team requested on `opened`).
+`maintenance.yml` asserts the outcome: on every run the generated token reads this repository, and on `opened` and `synchronize` runs of Renovate PRs the `dependency-upgrade` label is set (and the `infra-maintenance-dri` team requested on `opened`).
 
 Automerge for `pull-request` and `add-to-monorepo-os` needs a PR-time test of the pinned action first:
 
