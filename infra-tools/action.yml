@@ -1,0 +1,48 @@
+---
+name: infra-tools
+description: Installs the selected tools into the runner tool cache from the signed infra-tools index, and puts plain tools on PATH.
+
+inputs:
+  tools:
+    description: >-
+      Plain tools, one selector per line (`<tool>[@<version prefix>]`, e.g. `jq@1`), resolved to the highest matching version; present tools are not downloaded.
+    default: ''
+  tool-cache:
+    description: >-
+      Tool-cache tools, one selector per line (e.g. `node@26`), only placed in the tool cache: keep their setup-* step, given the version from `versions`.
+    default: ''
+  mode:
+    description: >-
+      `extract` installs the selected tools; `validate` checks the selectors of the repository's workflows and local actions against the index, installing nothing (needs yq).
+    default: extract
+  token:
+    description: Token allowed to pull from the index registry.
+    default: ${{ github.token }}
+  index:
+    description: >-
+      Index, `<registry>/<repository>:<tag>` or `<registry>/<repository>@sha256:<hex>` (default `ghcr.io/camunda/infra-tools:latest`), signed by a key of this action.
+    default: ''
+  summary:
+    description: '`true` adds a table of the selected tools (version, result, tool cache path) to the job summary, under the index digest and release it always records.'
+    default: 'false'
+
+outputs:
+  versions:
+    description: >-
+      Resolved version per selected tool, as JSON (`{"jq":"1.8.2","node":"26.14.0"}`) in the form setup-* actions expect; `{}` when nothing is installed.
+    value: ${{ steps.setup.outputs.versions }}
+
+runs:
+  using: composite
+  steps:
+  - id: setup
+    name: Install tools
+    shell: bash
+    env:
+      TOOLS: ${{ inputs.tools }}
+      TOOL_CACHE_TOOLS: ${{ inputs.tool-cache }}
+      MODE: ${{ inputs.mode }}
+      TOKEN: ${{ inputs.token }}
+      INDEX: ${{ inputs.index }}
+      SUMMARY: ${{ inputs.summary }}
+    run: '"${GITHUB_ACTION_PATH}/setup.sh"'
