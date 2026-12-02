@@ -144,6 +144,20 @@
       ],
       extractVersion: "^v(?<version>.*)$",
     },
+    // Self-pinned sub-actions (`# <family>-X.Y.Z`, see renovate-action-versions.json5).
+    // Gated by .github/workflows/maintenance.yml, which runs both actions for real
+    // on every PR, the bump PR included. See TESTING.md#self-pinned-actions
+    // pull-request (release.yml, automerge.yml) and add-to-monorepo-os are not
+    // exercised on PRs and stay manual.
+    {
+      matchUpdateTypes: ["major", "minor", "patch"],
+      matchDepNames: [
+        "camunda/infra-global-github-actions/configure-maintenance-pull-request",
+        "camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets",
+      ],
+      addLabels: ["automerge"],
+      automerge: true,
+    },
     // Adds digest based diff as changelog for infra-global-github-actions updates
     {
       "matchPackageNames": [

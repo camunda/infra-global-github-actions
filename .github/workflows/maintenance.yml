@@ -6,6 +6,7 @@ on:
     types:
     - labeled
     - opened
+    - synchronize
 
 jobs:
   configure-pr:
@@ -31,3 +32,36 @@ jobs:
       uses: camunda/infra-global-github-actions/teams/infra/configure-maintenance-pull-request@67d00e9260887361a31f6446252fffbecae4a02e # configure-maintenance-pull-request-1.0.1
       with:
         github-token: ${{ steps.github-token.outputs.token }}
+    # Pinned-action tests, see TESTING.md#self-pinned-actions
+    - name: Assert the generated token is a working GitHub App token
+      env:
+        GH_TOKEN: ${{ steps.github-token.outputs.token }}
+        REPOSITORY: ${{ github.repository }}
+      run: |
+        actual=$(gh api "repos/${REPOSITORY}" --jq .full_name)
+        if [ "${actual}" != "${REPOSITORY}" ]; then
+          echo "::error::The token read '${actual}' instead of '${REPOSITORY}'"
+          exit 1
+        fi
+    - name: Assert the maintenance configuration was applied to the Renovate Pull Request
+      # `labeled` runs can overtake the `opened` run that adds the label
+      if: startsWith(github.head_ref, 'renovate/') && github.event.action != 'labeled'
+      env:
+        GH_TOKEN: ${{ steps.github-token.outputs.token }}
+        REPOSITORY: ${{ github.repository }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        ACTION: ${{ github.event.action }}
+      run: |
+        labels=$(gh api "repos/${REPOSITORY}/issues/${PR_NUMBER}" --jq '[.labels[].name] | join(",")')
+        case ",${labels}," in
+          *,dependency-upgrade,*) ;;
+          *) echo "::error::Label 'dependency-upgrade' missing, got '${labels}'"; exit 1 ;;
+        esac
+        # Reviewers are requested on `opened` only and drop off once the team reviews
+        if [ "${ACTION}" = "opened" ]; then
+          teams=$(gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}/requested_reviewers" --jq '[.teams[].slug] | join(",")')
+          case ",${teams}," in
+            *,infra-maintenance-dri,*) ;;
+            *) echo "::error::Team reviewer 'infra-maintenance-dri' missing, got '${teams}'"; exit 1 ;;
+          esac
+        fi
