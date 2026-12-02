@@ -73,6 +73,7 @@ AppRole emits a warning annotation and will be removed ([team-infrastructure#107
     run-id: ${{ github.run_id }}
     repository: ${{ github.repository }}
     vault-addr: ${{ secrets.VAULT_ADDR }}
+    vault-auth-method: approle
     vault-role-id: ${{ secrets.VAULT_ROLE_ID }}
     vault-secret-id: ${{ secrets.VAULT_SECRET_ID }}
 ```
