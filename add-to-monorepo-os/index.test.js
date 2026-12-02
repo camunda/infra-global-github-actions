@@ -226,6 +226,21 @@ test("backfill adds each missing search result once and leaves items already on 
   assert.deepEqual(assigned, [{ owner: "camunda", repo: "monorepo-os", issue_number: 7, assignees: ["cmur2"] }]);
 });
 
+test("backfill adds a bot's pull request found only by its pilot assignee, without assigning its author", async () => {
+  const github = fakeGitHub();
+  github.rest = { search: { issuesAndPullRequests: "search" } };
+  github.paginate = async (_endpoint, { q }) =>
+    q.endsWith("is:pr is:open draft:false assignee:maxdanilov")
+      ? [{ node_id: "PR_8", html_url: "pr8", number: 8, user: user("claude[bot]"), assignees: [user("maxdanilov")], pull_request: {} }]
+      : [];
+  const assigned = [];
+  github.rest.issues = { addAssignees: async (args) => assigned.push(args) };
+  const context = { eventName: "workflow_dispatch", repo: { owner: "camunda", repo: "team-eng-ops" }, payload: {} };
+  await run({ github, context, core, projectUrl, dryRun: false, now: wednesday, sleep: async () => {} });
+  assert.equal(github.items.PR_8.date, "2026-11-13");
+  assert.deepEqual(assigned, []);
+});
+
 test("run assigns the author before adding the pull request", async () => {
   const github = fakeGitHub();
   const assigned = [];
