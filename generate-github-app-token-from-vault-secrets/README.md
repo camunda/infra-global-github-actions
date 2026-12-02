@@ -76,6 +76,9 @@ on:
 jobs:
   configure-pr:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write  # mint GitHub OIDC token for Vault JWT auth
     steps:
     - uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@<sha> # <family>-X.Y.Z
       with:
@@ -83,9 +86,10 @@ jobs:
         github-app-id-vault-path: the/path/of/the/vault/secret/storing/the/app/id
         github-app-private-key-vault-key: THE_KEY_NAME_OF_THE_VAULT_SECRET_STORING_THE_APP_PRIVATE_KEY
         github-app-private-key-vault-path: the/path/of/the/vault/secret/storing/the/app/private/key
-        vault-auth-method: approle
-        vault-auth-role-id: ${{ secrets.VAULT_ROLE_ID }}
-        vault-auth-secret-id: ${{ secrets.VAULT_SECRET_ID }}
+        vault-auth-method: jwt
+        vault-auth-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
+        vault-auth-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+        vault-auth-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
         vault-url: ${{ secrets.VAULT_ADDR }}
         skip-token-revoke: false  # Optional, defaults to false if omitted
         owner: ${{ github.repository_owner }}  # Optional, defaults to current repository owner
