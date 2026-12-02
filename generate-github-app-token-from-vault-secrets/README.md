@@ -64,38 +64,6 @@ jobs:
         repositories: ${{ github.repository }}  # Optional, defaults to current repository
 ```
 
-#### 🚫 Deprecated: AppRole authentication
-
-AppRole emits a warning annotation and will be removed ([team-infrastructure#1076](https://github.com/camunda/team-infrastructure/issues/1076)).
-
-```yaml
----
-name: example
-on:
-  pull_request:
-jobs:
-  configure-pr:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write  # mint GitHub OIDC token for Vault JWT auth
-    steps:
-    - uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@<sha> # <family>-X.Y.Z
-      with:
-        github-app-id-vault-key: THE_KEY_NAME_OF_THE_VAULT_SECRET_STORING_THE_APP_ID
-        github-app-id-vault-path: the/path/of/the/vault/secret/storing/the/app/id
-        github-app-private-key-vault-key: THE_KEY_NAME_OF_THE_VAULT_SECRET_STORING_THE_APP_PRIVATE_KEY
-        github-app-private-key-vault-path: the/path/of/the/vault/secret/storing/the/app/private/key
-        vault-auth-method: jwt
-        vault-auth-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
-        vault-auth-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
-        vault-auth-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-        vault-url: ${{ secrets.VAULT_ADDR }}
-        skip-token-revoke: false  # Optional, defaults to false if omitted
-        owner: ${{ github.repository_owner }}  # Optional, defaults to current repository owner
-        repositories: ${{ github.repository }}  # Optional, defaults to current repository
-```
-
 ### Token Generation
 
 The generated token is created using the [create-github-app-token](https://github.com/actions/create-github-app-token/) action. For more details on how the token is generated and its use, please refer to the documentation of the create-github-app-token action.
