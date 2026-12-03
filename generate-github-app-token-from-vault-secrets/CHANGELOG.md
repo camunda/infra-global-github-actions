@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.0 (2026-12-03)
+
+## What's Changed
+* feat(rerun-failed-run)!: default Vault auth to JWT by @kellervater in https://github.com/camunda/infra-global-github-actions/pull/943
+* ci: add pull requests assigned to Monorepo OS pilot users to its board by @cmur2 in https://github.com/camunda/infra-global-github-actions/pull/946
+* feat!: remove the AppRole inputs from the Vault login actions by @kellervater in https://github.com/camunda/infra-global-github-actions/pull/949
+
+
+**Full Changelog**: https://github.com/camunda/infra-global-github-actions/compare/generate-github-app-token-from-vault-secrets-1.3.2...generate-github-app-token-from-vault-secrets-2.0.0
+
 ## 1.3.2 (2026-12-02)
 
 ## What's Changed
