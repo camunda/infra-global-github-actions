@@ -1,0 +1,32 @@
+---
+name: Test renovate-infra-tools preset
+
+on:
+  pull_request:
+    paths:
+    - 'renovate-infra-tools.json5'
+    - 'tests/renovate-infra-tools/**'
+    - '.github/workflows/test-renovate-infra-tools.yml'
+
+permissions: {}
+
+jobs:
+  test-renovate-infra-tools:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    container:
+      # Same Renovate version as the renovate-config-validator hook in .pre-commit-config.yaml
+      image: ghcr.io/renovatebot/renovate:44.257.6@sha256:6a036e222c8b172734be034d22d3df96d73a4e701a38bd14ea1bb97887705e75
+      # The image runs as uid 12021, which cannot write the runner's workspace mount.
+      options: --user root
+    steps:
+    - name: Checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Look up the fixtures with the preset and assert the selectors and updates
+      run: tests/renovate-infra-tools/test.sh
+      shell: bash

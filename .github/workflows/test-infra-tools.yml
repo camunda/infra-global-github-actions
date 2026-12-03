@@ -1,0 +1,52 @@
+---
+# Checks of the infra-tools action that need no registry: its script passes shellcheck, and its keyring holds only P-256 public
+# keys named by their keyId. The action trusts the keys of its own folder alone, so a pull request that changes them is checked.
+name: Test infra-tools
+
+on:
+  pull_request:
+    paths:
+    - 'infra-tools/**'
+    - 'tests/infra-tools/**'
+    - '.github/workflows/test-infra-tools.yml'
+
+permissions: {}
+
+jobs:
+  shellcheck:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+    - name: Checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Install shellcheck
+      uses: ./apt-install
+      with:
+        packages: shellcheck
+        skip-if-exists: /usr/bin/shellcheck
+
+    - name: Lint the script of the action
+      run: |
+        shellcheck --version
+        shellcheck --external-sources infra-tools/setup.sh
+      shell: bash
+
+  keyring:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+    - name: Checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Check that the keyring check rejects what it should
+      run: tests/infra-tools/test.sh
+      shell: bash
+
+    - name: Check every key of the action
+      run: tests/infra-tools/check-keys.sh
+      shell: bash

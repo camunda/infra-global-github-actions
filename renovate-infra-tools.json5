@@ -1,0 +1,72 @@
+// Shared preset for repositories that install tools with the `infra-tools` action of this repository.
+//
+// A consumer pins the tools it installs to an exact version, one selector per line in the `tools` and
+// `tool-cache` inputs of the step:
+//
+//   - uses: camunda/infra-global-github-actions/infra-tools@<sha> # infra-tools-X.Y.Z
+//     with:
+//       tools: |
+//         jq@1.8.2
+//       tool-cache: |
+//         node@26.14.0
+//
+// The manager below reads those `<tool>@<x.y.z>` lines, and the `infra-tools` datasource lists the versions of each tool
+// from the page that the release of `camunda/infra-tools` deploys to GitHub Pages
+// (https://camunda.github.io/infra-tools/<tool>.json, `{"releases":[{"version":"…","releaseTimestamp":"…"}]}`).
+//
+// A selector with a version prefix (`node@26`, `jq@1.8`) is not matched: the action resolves it to the highest version of the
+// latest index, so it follows `latest` without a bump.
+//
+// Pins of the action itself (`@<sha> # infra-tools-X.Y.Z`) are bumped by `renovate-action-versions.json5`; extend both presets.
+// Labels, grouping and automerge are left out, as in that preset. Match the dependencies this one emits by their name,
+// `infra-tools/<tool>`, or by the datasource `custom.infra-tools`.
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+
+  customManagers: [
+    {
+      customType: "regex",
+      managerFilePatterns: [
+        "/^\\.github/.+\\.ya?ml$/",
+        "/(^|/)action\\.ya?ml$/",
+      ],
+      matchStringsStrategy: "recursive",
+      // Each expression is applied to what the previous one matched. None uses a lookaround or a backreference, which RE2, the
+      // engine Renovate uses, does not support.
+      matchStrings: [
+        // 1. The step: its `uses:` line and every following line up to the next list item (the next step).
+        "uses:[ \\t]*camunda/infra-global-github-actions/infra-tools@[^\\n]*(?:\\n[ \\t]*(?:[^-\\s][^\\n]*)?)*",
+        // 2. An input that holds selectors: its line, and the whole lines after it that carry no colon (selectors and comments,
+        //    not the next input). The `uses:` line is not part of it, so a commit SHA that starts with digits is never read as a
+        //    version.
+        "[ \\t](?:tools|tool-cache):[^\\n]*(?:\\n|$)(?:[ \\t]+[^:\\n]+(?:\\n|$))*",
+        // 3. A selector with an exact version (at least three numbers): `<tool>@<version>`.
+        "(?:^|\\s)(?<tool>[a-z0-9][a-z0-9-]*)@(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+[0-9A-Za-z.+_-]*)",
+      ],
+      datasourceTemplate: "custom.infra-tools",
+      depNameTemplate: "infra-tools/{{{tool}}}",
+      packageNameTemplate: "{{{tool}}}",
+      versioningTemplate: "loose",
+    },
+  ],
+
+  customDatasources: {
+    "infra-tools": {
+      defaultRegistryUrlTemplate: "https://camunda.github.io/infra-tools/{{packageName}}.json",
+    },
+  },
+
+  // `loose` reads the versions of a tool without a rule here; a tool whose versions are semver says so.
+  packageRules: [
+    {
+      matchDatasources: ["custom.infra-tools"],
+      matchPackageNames: ["node"],
+      versioning: "semver",
+    },
+    {
+      matchDatasources: ["custom.infra-tools"],
+      matchPackageNames: ["jq"],
+      versioning: "loose",
+    },
+  ],
+}

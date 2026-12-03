@@ -1,0 +1,67 @@
+---
+name: Fixture
+
+on: push
+
+permissions: {}
+
+jobs:
+  # Exact versions, as a block and with a comment, in both inputs; two versions of one tool.
+  exact:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - id: tools
+      name: Install tools
+      uses: camunda/infra-global-github-actions/infra-tools@405ecc95af077cd030bfe3249511e802fd9e4585
+      with:
+        tools: |
+          jq@1.8.1
+        tool-cache: |
+          node@26.13.0 # kept for the tests
+          node@25.9.0
+        summary: 'true'
+    - name: Use the resolved version
+      run: echo "${NODE_VERSION}"
+      env:
+        NODE_VERSION: ${{ fromJSON(steps.tools.outputs.versions).node }}
+      shell: bash
+
+  # Inputs on one line, the tool-cache input before the tools input, and a step that follows.
+  inline:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Install tools
+      uses: camunda/infra-global-github-actions/infra-tools@405ecc95af077cd030bfe3249511e802fd9e4585
+      with:
+        tool-cache: node@26.12.0
+        tools: jq@1.7.1
+        mode: extract
+    # Another action with inputs of the same names is not read.
+    - name: Another action
+      uses: ./other-action
+      with:
+        tools: |
+          jq@1.2.3
+        tool-cache: |
+          node@1.2.3
+    - name: Not a selector
+      run: echo node@9.9.9
+
+  # Selectors with a version prefix follow `latest`: no pin to bump.
+  prefixes:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Install tools
+      uses: camunda/infra-global-github-actions/infra-tools@405ecc95af077cd030bfe3249511e802fd9e4585
+      with:
+        tools: jq@1
+        tool-cache: node@26
+    - name: Install tools
+      uses: camunda/infra-global-github-actions/infra-tools@405ecc95af077cd030bfe3249511e802fd9e4585
+      with:
+        tools: |
+          jq@1.8
+        tool-cache: |
+          node@26.13

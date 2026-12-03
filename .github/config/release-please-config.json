@@ -86,6 +86,9 @@
     "generate-github-app-token-from-vault-secrets": {
       "package-name": "generate-github-app-token-from-vault-secrets"
     },
+    "infra-tools": {
+      "package-name": "infra-tools"
+    },
     "is-cache-enabled": {
       "package-name": "is-cache-enabled"
     },

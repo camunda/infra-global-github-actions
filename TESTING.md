@@ -20,6 +20,28 @@ Test: [`.github/workflows/test-renovate-preset.yml`](.github/workflows/test-reno
 
 Not covered: the `github-tags` lookup and the update Renovate proposes (needs a token and the network).
 
+### Renovate preset for tool versions (`renovate-infra-tools.json5`)
+
+Test: [`.github/workflows/test-renovate-infra-tools.yml`](.github/workflows/test-renovate-infra-tools.yml), running [`tests/renovate-infra-tools/test.sh`](tests/renovate-infra-tools/test.sh) in the Renovate image. It runs `renovate --platform=local --dry-run=lookup` with only the preset on the fixtures in `tests/renovate-infra-tools/`, with its datasource URL pointing to a local server that serves the versions of `jq` and `node`, and asserts the selectors it tracks, the versioning of each tool and the updates it proposes.
+
+| Usage path | Consumers | Covered by |
+|---|---|---|
+| Recursive regex manager: exact `<tool>@<version>` lines in the `tools` and `tool-cache` inputs of the `infra-tools` step, as a block or on one line, in workflows and `action.yml`; no match for version prefixes, other actions' inputs and text outside the inputs | repositories using the `infra-tools` action | `test.sh` dependency assertions |
+| `custom.infra-tools` datasource and versioning per tool (`node` semver, `jq` loose) | same | `test.sh` update assertions |
+
+Not covered: the real `https://camunda.github.io/infra-tools/<tool>.json` files (deployed by the release of `camunda/infra-tools`, not by this repository) and the pull requests Renovate opens (the local platform opens none).
+
+### infra-tools action (`infra-tools`)
+
+Test: [`.github/workflows/test-infra-tools.yml`](.github/workflows/test-infra-tools.yml).
+
+| Usage path | Consumers | Covered by |
+|---|---|---|
+| `infra-tools/setup.sh` is free of shellcheck findings | every repository using the action | `shellcheck` job |
+| The keyring `infra-tools/keys/` holds only `README.md` and `<keyId>.pem` files, each an ECDSA P-256 public key named by the sha256 of its DER encoding | same | `keyring` job: `tests/infra-tools/check-keys.sh`, itself tested on good and bad keyrings by `tests/infra-tools/test.sh` |
+
+Not covered yet: running the action (install from an index, and rejection of a bad signature, an unknown key, a wrong digest and a release below `min-release`). Those tests run in `camunda/infra-tools` against its frozen copy of the action, which can differ from this folder, until they move here.
+
 ### Argo CD CLI (`quay.io/argoproj/argocd`)
 
 Test: [`.github/workflows/test-preview-env.yml`](.github/workflows/test-preview-env.yml), against the real Argo CD at `argocd.int.camunda.com`. It deploys a small chart (`preview-env/test/chart`: a Namespace and a ConfigMap, so destroying the app removes its namespace) into the `infra-actions-previews` project, asserts `Synced/Healthy`, syncs it, destroys it and asserts it is gone. It prints `argocd version` (client and server), so a client/server skew shows up in the run.

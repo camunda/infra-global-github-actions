@@ -15,6 +15,7 @@
   "ensure-pr-passes-merge-queue": "1.0.1",
   "fossa": "1.1.5",
   "generate-github-app-token-from-vault-secrets": "2.0.0",
+  "infra-tools": "0.0.0",
   "is-cache-enabled": "1.0.0",
   "kubernetes-image-replace": "1.0.1",
   "matrix-outputs-read": "1.0.2",
