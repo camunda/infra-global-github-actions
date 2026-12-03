@@ -58,8 +58,19 @@ Test: [`.github/workflows/test-rerun-failed-run.yml`](.github/workflows/test-rer
 
 | Usage path | Consumers | Covered by |
 |---|---|---|
-| Vault input validation: default method with AppRole-only inputs, `approle` with JWT inputs | every caller | `validate` job, against a local stub Vault that must receive no request |
+| Vault input validation: default method without JWT inputs, `vault-auth-method: approle` | every caller | `validate` job, against a local stub Vault that must receive no request |
 | Default (`jwt`) Vault login, RETRIGGER app token, dispatch of `retry-worfklow-run.yml` | camunda, camunda-docs, camunda-optimize, infra-core, c8-multi-region and others | `retry` job |
 | `retry-worfklow-run.yml`: wait for the run, find the error message in the annotations, rerun the failed jobs | same | the second attempt of the run |
 
-Not covered: `notify-back-on-error`, `rerun-whole-workflow` and the `approle` login. The retry workflow and `check-annotations-and-logs` run from `main`, so a change to them is tested only after merge.
+Not covered: `notify-back-on-error` and `rerun-whole-workflow`. The retry workflow and `check-annotations-and-logs` run from `main`, so a change to them is tested only after merge.
+
+### Generate GitHub App token from Vault secrets (`generate-github-app-token-from-vault-secrets`)
+
+Test: [`.github/workflows/test-generate-github-app-token-from-vault-secrets.yml`](.github/workflows/test-generate-github-app-token-from-vault-secrets.yml).
+
+| Usage path | Consumers | Covered by |
+|---|---|---|
+| Vault input validation: default method without JWT inputs, `vault-auth-method: approle` | every caller | `validate` job, against a local stub Vault that must receive no request |
+| Default (`jwt`) Vault login, App ID and key import, token mint | camunda, infra-core, camunda-hub, this repository and others | `mint` job: the token must read this repository |
+
+Not covered: `skip-token-revoke`, `owner` and `repositories` scoping.
