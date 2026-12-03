@@ -17,9 +17,9 @@ Retriggers failed GitHub Actions workflows, with optional error message filterin
 | `repository` | Yes | - | Repository in `owner/repo` format |
 | `vault-addr` | Yes | - | Vault URL |
 | `vault-auth-method` | No | `jwt` | Vault auth method, only `jwt` is supported |
-| `vault-jwt-path` | No | `''` | Vault JWT auth backend path |
-| `vault-jwt-role` | No | `''` | Vault JWT role |
-| `vault-jwt-audience` | No | `''` | GitHub OIDC audience |
+| `vault-jwt-path` | Yes | - | Vault JWT auth backend path |
+| `vault-jwt-role` | Yes | - | Vault JWT role |
+| `vault-jwt-audience` | Yes | - | GitHub OIDC audience |
 | `error-messages` | No | `''` | Error messages to check for (one per line). Empty = retry immediately |
 | `notify-back-on-error` | No | `false` | Notify when errors don't match |
 | `rerun-whole-workflow` | No | `false` | Retry entire workflow vs failed jobs only |

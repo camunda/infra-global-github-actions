@@ -14,9 +14,9 @@ This composite GHA can be used in any repository.
 | github-app-private-key-vault-key    | The key of the Vault secret storing the private key of the GitHub App   |
 | github-app-private-key-vault-path   | The path of the Vault secret storing the private key of the GitHub App  |
 | vault-auth-method                   | The method to use to authenticate with Vault, only `jwt` is supported (*) |
-| vault-auth-jwt-path                 | The auth backend path for (Vault) JWT authentication |
-| vault-auth-jwt-role                 | The role for (Vault) JWT authentication |
-| vault-auth-jwt-audience             | The GitHub OIDC audience for (Vault) JWT authentication |
+| vault-auth-jwt-path                 | The auth backend path for (Vault) JWT authentication (required) |
+| vault-auth-jwt-role                 | The role for (Vault) JWT authentication (required) |
+| vault-auth-jwt-audience             | The GitHub OIDC audience for (Vault) JWT authentication (required) |
 | vault-url                           | The URL for the Vault endpoint                                          |
 | skip-token-revoke                   | If truthy, the token will not be revoked when the current job is complete (optional) |
 | owner                               | The owner of the GitHub App installation (defaults to current repository owner, optional). |
