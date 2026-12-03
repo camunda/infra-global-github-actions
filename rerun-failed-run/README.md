@@ -16,12 +16,10 @@ Retriggers failed GitHub Actions workflows, with optional error message filterin
 | `run-id` | Yes | - | Workflow run ID to retry |
 | `repository` | Yes | - | Repository in `owner/repo` format |
 | `vault-addr` | Yes | - | Vault URL |
-| `vault-auth-method` | No | `jwt` | Vault auth method: `jwt` or the deprecated `approle` |
-| `vault-role-id` | No | `''` | Deprecated. Vault role ID (required when `vault-auth-method=approle`) |
-| `vault-secret-id` | No | `''` | Deprecated. Vault secret ID (required when `vault-auth-method=approle`) |
-| `vault-jwt-path` | No | `''` | Vault JWT auth backend path (required when `vault-auth-method=jwt`) |
-| `vault-jwt-role` | No | `''` | Vault JWT role (required when `vault-auth-method=jwt`) |
-| `vault-jwt-audience` | No | `''` | GitHub OIDC audience (required when `vault-auth-method=jwt`) |
+| `vault-auth-method` | No | `jwt` | Vault auth method, only `jwt` is supported |
+| `vault-jwt-path` | No | `''` | Vault JWT auth backend path |
+| `vault-jwt-role` | No | `''` | Vault JWT role |
+| `vault-jwt-audience` | No | `''` | GitHub OIDC audience |
 | `error-messages` | No | `''` | Error messages to check for (one per line). Empty = retry immediately |
 | `notify-back-on-error` | No | `false` | Notify when errors don't match |
 | `rerun-whole-workflow` | No | `false` | Retry entire workflow vs failed jobs only |
@@ -61,21 +59,6 @@ The calling job must grant `id-token: write` so GitHub can mint the OIDC token.
     vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
     vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
     vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-```
-
-### 🚫 Deprecated: AppRole authentication
-
-AppRole emits a warning annotation and will be removed ([team-infrastructure#1076](https://github.com/camunda/team-infrastructure/issues/1076)).
-
-```yaml
-- uses: camunda/infra-global-github-actions/rerun-failed-run@<sha> # <family>-X.Y.Z
-  with:
-    run-id: ${{ github.run_id }}
-    repository: ${{ github.repository }}
-    vault-addr: ${{ secrets.VAULT_ADDR }}
-    vault-auth-method: approle
-    vault-role-id: ${{ secrets.VAULT_ROLE_ID }}
-    vault-secret-id: ${{ secrets.VAULT_SECRET_ID }}
 ```
 
 ## How It Works

@@ -48,18 +48,16 @@ jobs:
           exit 1
         fi
         rm -f "${RUNNER_TEMP}/vault-requests"
-    - name: Default method with only AppRole inputs
-      id: default-approle-inputs
+    - name: Default method without JWT inputs
+      id: default-no-jwt-inputs
       continue-on-error: true
       uses: ./rerun-failed-run
       with:
         run-id: ${{ github.run_id }}
         repository: ${{ github.repository }}
         vault-addr: http://127.0.0.1:8200
-        vault-role-id: not-a-role-id
-        vault-secret-id: not-a-secret-id
-    - name: AppRole method with JWT inputs
-      id: approle-with-jwt-inputs
+    - name: AppRole method
+      id: approle-method
       continue-on-error: true
       uses: ./rerun-failed-run
       with:
@@ -67,19 +65,17 @@ jobs:
         repository: ${{ github.repository }}
         vault-addr: http://127.0.0.1:8200
         vault-auth-method: approle
-        vault-role-id: not-a-role-id
-        vault-secret-id: not-a-secret-id
         vault-jwt-path: not-a-path
         vault-jwt-role: not-a-role
         vault-jwt-audience: not-an-audience
     - name: Assert both calls were rejected before any Vault login
       env:
-        DEFAULT_APPROLE_INPUTS: ${{ steps.default-approle-inputs.outcome }}
-        APPROLE_WITH_JWT_INPUTS: ${{ steps.approle-with-jwt-inputs.outcome }}
+        DEFAULT_NO_JWT_INPUTS: ${{ steps.default-no-jwt-inputs.outcome }}
+        APPROLE_METHOD: ${{ steps.approle-method.outcome }}
       run: |
         set -euo pipefail
-        [[ "${DEFAULT_APPROLE_INPUTS}" == "failure" ]] || { echo "::error::default method accepted AppRole-only inputs (outcome ${DEFAULT_APPROLE_INPUTS})"; exit 1; }
-        [[ "${APPROLE_WITH_JWT_INPUTS}" == "failure" ]] || { echo "::error::approle accepted JWT inputs (outcome ${APPROLE_WITH_JWT_INPUTS})"; exit 1; }
+        [[ "${DEFAULT_NO_JWT_INPUTS}" == "failure" ]] || { echo "::error::default method accepted missing JWT inputs (outcome ${DEFAULT_NO_JWT_INPUTS})"; exit 1; }
+        [[ "${APPROLE_METHOD}" == "failure" ]] || { echo "::error::vault-auth-method approle was accepted (outcome ${APPROLE_METHOD})"; exit 1; }
         if [[ -s "${RUNNER_TEMP}/vault-requests" ]]; then
           echo "::error::the input validation let a call through to Vault:"
           cat "${RUNNER_TEMP}/vault-requests"

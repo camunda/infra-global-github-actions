@@ -20,31 +20,22 @@ inputs:
     required: true
     type: string
   vault-auth-method:
-    description: The method to use to authenticate with Vault (`approle` or `jwt`)
-    required: true
-    type: string
-  vault-auth-role-id:
-    description: Deprecated, use JWT. The Role Id for (Vault) App Role authentication (required when `vault-auth-method` is `approle`)
+    description: The method to use to authenticate with Vault. Only `jwt` is supported
     required: false
-    default: ""
     type: string
-  vault-auth-secret-id:
-    description: Deprecated, use JWT. The Secret Id for (Vault) App Role authentication (required when `vault-auth-method` is `approle`)
-    required: false
-    default: ""
-    type: string
+    default: jwt
   vault-auth-jwt-path:
-    description: The auth backend path for (Vault) JWT authentication (required when `vault-auth-method` is `jwt`)
+    description: The auth backend path for (Vault) JWT authentication
     required: false
     default: ""
     type: string
   vault-auth-jwt-role:
-    description: The role for (Vault) JWT authentication (required when `vault-auth-method` is `jwt`)
+    description: The role for (Vault) JWT authentication
     required: false
     default: ""
     type: string
   vault-auth-jwt-audience:
-    description: The GitHub OIDC audience for (Vault) JWT authentication (required when `vault-auth-method` is `jwt`)
+    description: The GitHub OIDC audience for (Vault) JWT authentication
     required: false
     default: ""
     type: string
@@ -91,41 +82,24 @@ runs:
     shell: bash
     env:
       VAULT_AUTH_METHOD: ${{ inputs.vault-auth-method }}
-      VAULT_AUTH_ROLE_ID: ${{ inputs.vault-auth-role-id }}
-      VAULT_AUTH_SECRET_ID: ${{ inputs.vault-auth-secret-id }}
       VAULT_AUTH_JWT_PATH: ${{ inputs.vault-auth-jwt-path }}
       VAULT_AUTH_JWT_ROLE: ${{ inputs.vault-auth-jwt-role }}
       VAULT_AUTH_JWT_AUDIENCE: ${{ inputs.vault-auth-jwt-audience }}
     run: |
       missing=()
-      conflicting=()
       case "${VAULT_AUTH_METHOD}" in
-        approle)
-          echo "::warning title=Vault AppRole is deprecated::Use vault-auth-method: jwt with vault-auth-jwt-path, vault-auth-jwt-role and vault-auth-jwt-audience, and grant 'id-token: write' to the job. AppRole support will be removed, see https://github.com/camunda/team-infrastructure/issues/1076"
-          [[ -z "${VAULT_AUTH_ROLE_ID}" ]] && missing+=("vault-auth-role-id")
-          [[ -z "${VAULT_AUTH_SECRET_ID}" ]] && missing+=("vault-auth-secret-id")
-          [[ -n "${VAULT_AUTH_JWT_PATH}" ]] && conflicting+=("vault-auth-jwt-path")
-          [[ -n "${VAULT_AUTH_JWT_ROLE}" ]] && conflicting+=("vault-auth-jwt-role")
-          [[ -n "${VAULT_AUTH_JWT_AUDIENCE}" ]] && conflicting+=("vault-auth-jwt-audience")
-          ;;
         jwt)
           [[ -z "${VAULT_AUTH_JWT_PATH}" ]] && missing+=("vault-auth-jwt-path")
           [[ -z "${VAULT_AUTH_JWT_ROLE}" ]] && missing+=("vault-auth-jwt-role")
           [[ -z "${VAULT_AUTH_JWT_AUDIENCE}" ]] && missing+=("vault-auth-jwt-audience")
-          [[ -n "${VAULT_AUTH_ROLE_ID}" ]] && conflicting+=("vault-auth-role-id")
-          [[ -n "${VAULT_AUTH_SECRET_ID}" ]] && conflicting+=("vault-auth-secret-id")
           ;;
         *)
-          echo "::error::Unsupported vault-auth-method '${VAULT_AUTH_METHOD}' (expected 'approle' or 'jwt')"
+          echo "::error::Unsupported vault-auth-method '${VAULT_AUTH_METHOD}' (only 'jwt' is supported; AppRole is decommissioned, see https://github.com/camunda/team-infrastructure/issues/1076)"
           exit 1
           ;;
       esac
       if [[ ${#missing[@]} -gt 0 ]]; then
         echo "::error::Missing required input(s) for vault-auth-method='${VAULT_AUTH_METHOD}': ${missing[*]}"
-        exit 1
-      fi
-      if [[ ${#conflicting[@]} -gt 0 ]]; then
-        echo "::error::Conflicting input(s) for vault-auth-method='${VAULT_AUTH_METHOD}': ${conflicting[*]} must not be set (provide only the inputs for the selected auth method)"
         exit 1
       fi
 
@@ -134,9 +108,7 @@ runs:
     uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
     with:
       url: ${{ inputs.vault-url }}
-      method: ${{ inputs.vault-auth-method }}
-      roleId: ${{ inputs.vault-auth-role-id }}
-      secretId: ${{ inputs.vault-auth-secret-id }}
+      method: jwt
       path: ${{ inputs.vault-auth-jwt-path }}
       role: ${{ inputs.vault-auth-jwt-role }}
       jwtGithubAudience: ${{ inputs.vault-auth-jwt-audience }}
@@ -155,9 +127,7 @@ runs:
     uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
     with:
       url: ${{ inputs.vault-url }}
-      method: ${{ inputs.vault-auth-method }}
-      roleId: ${{ inputs.vault-auth-role-id }}
-      secretId: ${{ inputs.vault-auth-secret-id }}
+      method: jwt
       path: ${{ inputs.vault-auth-jwt-path }}
       role: ${{ inputs.vault-auth-jwt-role }}
       jwtGithubAudience: ${{ inputs.vault-auth-jwt-audience }}
