@@ -443,7 +443,7 @@ validate() {
   local file inputs declaration input selector tool want error found missing platform resolved candidates add known failed=0
   for file in .github/workflows/*.y*ml .github/actions/*/action.y*ml; do
     [[ -f "${file}" ]] || continue
-    inputs="$(yq -r '.. | select(type == "!!map" and has("uses")) | select(.uses | test("^camunda/infra-tools@"))
+    inputs="$(yq -r '.. | select(type == "!!map" and has("uses")) | select(.uses | test("^camunda/(infra-tools|infra-global-github-actions/infra-tools)@"))
       | ("tools " + (.with.tools // "" | sub("\s+"; " ")), "tool-cache " + (.with["tool-cache"] // "" | sub("\s+"; " ")))' \
       "${file}" 2>&1)" || {
       echo "::error file=${file}::infra-tools: cannot read ${file}: ${inputs//$'\n'/ }"

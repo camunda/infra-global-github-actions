@@ -2,7 +2,7 @@
 
 Until the move of the action is final, the files of this folder are synced from `camunda/infra-tools` (`action.yml`, `action/setup.sh`, `action/min-release`, `action/keys/*.pem`), and changed there first. Do not edit them here, except through the sync below.
 
-Synced from `camunda/infra-tools` at commit `79c94d4feca777b271417d6ab88030c2cee697c2` (branch `refactor-architecture`).
+Synced from `camunda/infra-tools` at commit `73db933aeb65489aa046da27bc85ef4f9299896f` (branch `main`).
 
 Change the commit named above with each sync. From the root of this repository, with `src` a clone of `camunda/infra-tools` checked out at that commit:
 
