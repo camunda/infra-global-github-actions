@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { addBusinessDays, decide, backfillSearches, parseProjectUrl, run } = require("./index.js");
+const { addBusinessDays, decide, backfillSearches, parseProjectUrl, rateLimitWait, run } = require("./index.js");
 
 const ROSTER = ["pilot", "Other-Pilot"];
 const user = (login) => ({ login });
@@ -239,6 +239,41 @@ test("backfill adds a bot's pull request found only by its pilot assignee, witho
   await run({ github, context, core, projectUrl, dryRun: false, now: wednesday, sleep: async () => {} });
   assert.equal(github.items.PR_8.date, "2026-11-13");
   assert.deepEqual(assigned, []);
+});
+
+function rateLimited(headers = {}, message = "You have exceeded a secondary rate limit.") {
+  return Object.assign(new Error(message), { status: 403, response: { headers } });
+}
+
+test("rateLimitWait follows Retry-After, then the reset time, then a minute for a secondary limit", () => {
+  const now = Date.parse("2026-12-03T15:00:00Z");
+  assert.equal(rateLimitWait(rateLimited({ "retry-after": "30" }), now), 30_000);
+  const reset = String(now / 1000 + 20);
+  assert.equal(rateLimitWait(rateLimited({ "x-ratelimit-remaining": "0", "x-ratelimit-reset": reset }), now), 21_000);
+  assert.equal(rateLimitWait(rateLimited(), now), 60_000);
+  assert.equal(rateLimitWait(Object.assign(new Error("Resource not accessible by integration"), { status: 403 }), now), undefined);
+  assert.equal(rateLimitWait(Object.assign(new Error("Not Found"), { status: 404 }), now), undefined);
+});
+
+test("backfill waits and retries a search that hit a rate limit, and gives up after three retries", async () => {
+  const github = fakeGitHub();
+  github.rest = { search: { issuesAndPullRequests: "search" } };
+  let failures = 2;
+  github.paginate = async (_endpoint, { q }) => {
+    if (q.endsWith("is:issue is:open assignee:cmur2") && failures-- > 0) throw rateLimited({ "retry-after": "5" });
+    return q.endsWith("is:issue is:open assignee:cmur2") ? [{ node_id: "I_1", html_url: "i1" }] : [];
+  };
+  const waits = [];
+  const sleep = async (ms) => waits.push(ms);
+  const context = { eventName: "workflow_dispatch", repo: { owner: "camunda", repo: "camunda" }, payload: {} };
+  await run({ github, context, core, projectUrl, dryRun: false, now: wednesday, sleep });
+  assert.equal(github.items.I_1.date, "2026-11-25");
+  assert.equal(waits.filter((ms) => ms === 5000).length, 2);
+
+  github.paginate = async () => {
+    throw rateLimited();
+  };
+  await assert.rejects(run({ github, context, core, projectUrl, dryRun: false, now: wednesday, sleep }), /secondary rate limit/);
 });
 
 test("run assigns the author before adding the pull request", async () => {
