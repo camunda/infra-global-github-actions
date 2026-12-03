@@ -6,61 +6,48 @@ inputs:
   github-app-id-vault-key:
     description: The key of the Vault secret storing the ID of the GitHub App
     required: true
-    type: string
   github-app-id-vault-path:
     description: The path of the Vault secret storing the ID of the GitHub App
     required: true
-    type: string
   github-app-private-key-vault-key:
     description: The key of the Vault secret storing the private key of the GitHub App
     required: true
-    type: string
   github-app-private-key-vault-path:
     description: The path of the Vault secret storing the private key of the GitHub App
     required: true
-    type: string
   vault-auth-method:
     description: The method to use to authenticate with Vault. Only `jwt` is supported
     required: false
-    type: string
     default: jwt
   vault-auth-jwt-path:
     description: The auth backend path for (Vault) JWT authentication
     required: false
     default: ""
-    type: string
   vault-auth-jwt-role:
     description: The role for (Vault) JWT authentication
     required: false
     default: ""
-    type: string
   vault-auth-jwt-audience:
     description: The GitHub OIDC audience for (Vault) JWT authentication
     required: false
     default: ""
-    type: string
   vault-url:
     description: The URL for the Vault endpoint
     required: true
-    type: string
   skip-token-revoke:
     description: "If truthy, the token will not be revoked when the current job is complete"
     required: false
-    type: boolean
     default: false
   owner:
     description: "The owner of the GitHub App installation (defaults to current repository owner)."
-    type: string
     default: ""
   repositories:
     description: "Comma or newline-separated list of repositories to install the GitHub App on (defaults to current repository if owner is unset). If you want to generate a token that has access to all repositories of the owner, set this to '!all' and explicitely set an `owner`."
     required: false
-    type: string
   read-only:
     description: "If `true`, the token can only read repository contents (`contents: read`), even when the GitHub App has more permissions. If `false` (default), the token has every permission granted to the GitHub App."
     required: false
     default: false
-    type: boolean
 
 outputs:
   token:
