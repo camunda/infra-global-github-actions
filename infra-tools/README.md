@@ -57,4 +57,4 @@ The preset reads the `<tool>@<x.y.z>` lines of the `tools` and `tool-cache` inpu
 
 - Linux runners only; on another OS the action prints a notice and installs nothing.
 - Needs `bash` 5, `curl`, `jq`, `tar`, `sha256sum` and `openssl` (and `yq` for `mode: validate`); it checks the commands up front and names the missing ones.
-- The files of this folder are synced from `camunda/infra-tools` until the move is final: see [`SYNC.md`](SYNC.md).
+- This folder is the action's only source: change it by pull request here, reviewed by a code owner (`.github/CODEOWNERS`). `camunda/infra-tools` keeps a frozen copy for its own tests until they move here.

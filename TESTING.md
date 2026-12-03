@@ -33,14 +33,14 @@ Not covered: the real `https://camunda.github.io/infra-tools/<tool>.json` files 
 
 ### infra-tools action (`infra-tools`)
 
-Test: [`.github/workflows/test-infra-tools.yml`](.github/workflows/test-infra-tools.yml). The files of `infra-tools/` are synced from `camunda/infra-tools` (see [`infra-tools/SYNC.md`](infra-tools/SYNC.md)), where the action is tested against a fake registry.
+Test: [`.github/workflows/test-infra-tools.yml`](.github/workflows/test-infra-tools.yml).
 
 | Usage path | Consumers | Covered by |
 |---|---|---|
 | `infra-tools/setup.sh` is free of shellcheck findings | every repository using the action | `shellcheck` job |
 | The keyring `infra-tools/keys/` holds only `README.md` and `<keyId>.pem` files, each an ECDSA P-256 public key named by the sha256 of its DER encoding | same | `keyring` job: `tests/infra-tools/check-keys.sh`, itself tested on good and bad keyrings by `tests/infra-tools/test.sh` |
 
-Not covered here: running the action (install from an index, and rejection of a bad signature, an unknown key, a wrong digest and a release below `min-release`), which the tests of `camunda/infra-tools` cover until they move here.
+Not covered yet: running the action (install from an index, and rejection of a bad signature, an unknown key, a wrong digest and a release below `min-release`). Those tests run in `camunda/infra-tools` against its frozen copy of the action, which can differ from this folder, until they move here.
 
 ### Argo CD CLI (`quay.io/argoproj/argocd`)
 
