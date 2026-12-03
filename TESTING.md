@@ -20,6 +20,19 @@ Test: [`.github/workflows/test-renovate-preset.yml`](.github/workflows/test-reno
 
 Not covered: the `github-tags` lookup and the update Renovate proposes (needs a token and the network).
 
+### Docker image tags (`build-docker-image`)
+
+Test: [`.github/workflows/test-build-docker-image.yml`](.github/workflows/test-build-docker-image.yml). On a pull request it runs the action four times against `build-docker-image/test/Dockerfile` (`FROM scratch`, loaded locally, never pushed) and compares the tags in the `image_metadata` output with [`assert-tags.sh`](build-docker-image/test/assert-tags.sh).
+
+| Usage path | Covered by |
+|---|---|
+| Default tags (`pr-<number>` on a pull request) | step "Build with the default tags" |
+| `extra_tags` added to the default tags | step "Build with extra_tags" |
+| `tags` replaces the default tags | step "Build with tags" |
+| `extra_tags` added to `tags` | step "Build with tags and extra_tags" |
+
+Not covered: pushing to a registry and every authentication path, the branch, tag and `latest` rules (only pull request events run), and multi-platform builds.
+
 ### Argo CD CLI (`quay.io/argoproj/argocd`)
 
 Test: [`.github/workflows/test-preview-env.yml`](.github/workflows/test-preview-env.yml), against the real Argo CD at `argocd.int.camunda.com`. It deploys a small chart (`preview-env/test/chart`: a Namespace and a ConfigMap, so destroying the app removes its namespace) into the `infra-actions-previews` project, asserts `Synced/Healthy`, syncs it, destroys it and asserts it is gone. It prints `argocd version` (client and server), so a client/server skew shows up in the run.
