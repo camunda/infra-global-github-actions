@@ -1,7 +1,7 @@
 // Adds issues and pull requests of Monorepo OS pilot users to the Monorepo OS board and sets their Due Date.
 // The rules are in README.md; decide() holds them, run() applies them to the board.
 
-// Pilot users by GitHub login: Engineering Operations and Infrastructure.
+// Pilot users by GitHub login: Engineering Operations, Infrastructure and Distributed Systems.
 const ROSTER = [
   "cmur2",
   "liliancavalet",
@@ -12,6 +12,12 @@ const ROSTER = [
   "Kerruba",
   "kellervater",
   "archiebw",
+  "npepinpe",
+  "deepthidevaki",
+  "entangled90",
+  "lenaschoenburg",
+  "mkavanagh",
+  "panagiotisgts",
 ];
 
 const ISSUE_DAYS = 10;
