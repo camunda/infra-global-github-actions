@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.1 (2026-12-04)
+
+## What's Changed
+* fix(add-to-monorepo-os): retry backfill searches GitHub rate-limits by @cmur2 in https://github.com/camunda/infra-global-github-actions/pull/953
+* feat(build-docker-image): add tags input to override the default tag rules by @Kerruba in https://github.com/camunda/infra-global-github-actions/pull/948
+
+
+**Full Changelog**: https://github.com/camunda/infra-global-github-actions/compare/add-to-monorepo-os-1.3.0...add-to-monorepo-os-1.3.1
+
 ## 1.3.0 (2026-12-03)
 
 ## What's Changed

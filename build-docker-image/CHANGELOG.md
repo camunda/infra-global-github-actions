@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.1.0 (2026-12-04)
+
+## What's Changed
+* feat(rerun-failed-run)!: default Vault auth to JWT by @kellervater in https://github.com/camunda/infra-global-github-actions/pull/943
+* ci: add pull requests assigned to Monorepo OS pilot users to its board by @cmur2 in https://github.com/camunda/infra-global-github-actions/pull/946
+* feat!: remove the AppRole inputs from the Vault login actions by @kellervater in https://github.com/camunda/infra-global-github-actions/pull/949
+* chore: release main by @infra-releases[bot] in https://github.com/camunda/infra-global-github-actions/pull/947
+* feat(add-to-monorepo-os): add Distributed Systems to the pilot roster by @cmur2 in https://github.com/camunda/infra-global-github-actions/pull/950
+* chore: release main by @infra-releases[bot] in https://github.com/camunda/infra-global-github-actions/pull/951
+* fix(add-to-monorepo-os): retry backfill searches GitHub rate-limits by @cmur2 in https://github.com/camunda/infra-global-github-actions/pull/953
+* feat(build-docker-image): add tags input to override the default tag rules by @Kerruba in https://github.com/camunda/infra-global-github-actions/pull/948
+
+
+**Full Changelog**: https://github.com/camunda/infra-global-github-actions/compare/build-docker-image-1.0.9...build-docker-image-1.1.0
+
 ## 1.0.9 (2026-12-02)
 
 ## What's Changed
