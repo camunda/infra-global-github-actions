@@ -100,6 +100,27 @@ contains "a failed comment is counted as failed" "$comment_out" "0 new, 0 re-not
 check "a failed label fails the run" "$label_rc" "1"
 contains "a failed label is reported" "$label_out" "Failed to add the stale-backport label"
 
+# --- notify (earlier comments cannot be read) ----------------------------------
+# Without the duplicate check nothing may be written, and the run must fail.
+set +e
+orig_ok_out=$(NOTIFY_ORIGINAL=true bash "$scripts/notify-stale-backports.sh" <<< "$hub" 2>&1)
+orig_ok_rc=$?
+list_out=$(STUB_FAIL=list NOTIFY_ORIGINAL=true bash "$scripts/notify-stale-backports.sh" <<< "$hub" 2>&1)
+list_rc=$?
+set -e
+check "with NOTIFY_ORIGINAL the original PR is commented on" "$orig_ok_rc" "0"
+contains "the original PR comment is posted when the check works" "$orig_ok_out" "Commenting on original PR"
+check "unreadable comments fail the run" "$list_rc" "1"
+contains "unreadable comments on the backport PR are reported" "$list_out" "PR #102: could not read its comments"
+contains "unreadable comments on the original PR are reported" "$list_out" "Original PR #1102: could not read its comments"
+contains "both unreadable comment lists are counted as failed" "$list_out" "0 new, 0 re-notified, 0 skipped (recently notified), 2 failed"
+if [[ "$list_out" == *"Commenting on"* || "$list_out" == *"Comment added"* || "$list_out" == *"Deleting"* ]]; then
+  echo "FAIL - nothing is written when comments cannot be read"
+  failures=$((failures + 1))
+else
+  echo "ok   - nothing is written when comments cannot be read"
+fi
+
 if [[ "$failures" -gt 0 ]]; then
   echo "$failures check(s) failed"
   exit 1

@@ -4,6 +4,7 @@
 #   gh pr view <n> --json commits ... -> no commits
 #   gh pr view <n> --json title,...   -> $FIXTURE_DIR/original-pr.json
 #   gh api users/<login>              -> {"name": "<login> Name"}
+#   gh api repos/<r>/issues/<n>/comments -> no earlier comments (fails with STUB_FAIL=list)
 #   anything else                     -> no output
 set -euo pipefail
 
@@ -47,6 +48,11 @@ case "${args[0]:-} ${args[1]:-}" in
     jq -n --arg n "${args[1]#users/} Name" '{name: $n}' | apply
     ;;
   api*)
+    # Listing comments (`gh api --paginate repos/<r>/issues/<n>/comments`): no earlier comments,
+    # unless the test asks the listing to fail: STUB_FAIL=list
+    if printf '%s\n' "${args[@]}" | grep -q '^repos/.*/comments$'; then
+      [[ "${STUB_FAIL:-}" != *list* ]] || exit 1
+    fi
     case "${args[1]}" in
       users/*) jq -n --arg n "${args[1]#users/} Name" '{name: $n}' | apply ;;
     esac
