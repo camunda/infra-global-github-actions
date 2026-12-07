@@ -23,7 +23,6 @@
   "renovate-pr-maintainer": "1.2.1",
   "rerun-failed-run": "1.2.3",
   "rerun-failed-run/check-annotations-and-logs": "1.0.1",
-<<<<<<< HEAD
   "sanitize-branch-name": "1.0.0",
   "setup-gh-cli": "1.0.0",
   "setup-yarn-cache": "1.0.3",
@@ -36,7 +35,6 @@
   "teams/infra/pull-request": "1.1.3",
   "vault-wrapped-secrets": "1.0.2",
   "wait-for-required-checks": "1.0.0",
-=======
   "sanitize-branch-name": "1.0.1",
   "setup-gh-cli": "1.0.1",
   "setup-yarn-cache": "1.0.4",
@@ -48,7 +46,6 @@
   "teams/infra/pull-request": "1.1.5",
   "vault-wrapped-secrets": "1.0.3",
   "wait-for-required-checks": "1.0.1",
->>>>>>> main
   "workflow-run-stats": "1.0.0",
   "yq-yaml-processor": "1.0.9"
 }

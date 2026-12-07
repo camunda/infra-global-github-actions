@@ -34,7 +34,6 @@ Not covered: Teleport and Kubernetes events on failure, the GitHub environment d
 
 The `infra-actions-previews` Argo CD project and its token are defined in `camunda/infra-core`. The token lives in Vault at `secret/products/infra/ci/infra-actions-previews` (key `ARGOCD_TOKEN`).
 
-<<<<<<< HEAD
 ### Stale backport tracker (`stale-backport-tracker`)
 
 Test: [`.github/workflows/test-stale-backport-tracker.yml`](.github/workflows/test-stale-backport-tracker.yml), offline, against a stub `gh` (`stale-backport-tracker/test/bin/gh`) that serves generated fixtures. The `scripts` job runs `stale-backport-tracker/test/run-tests.sh` over the collect, format and notify scripts. The `actions` job runs the three composite actions through the stub and asserts their outputs.
@@ -51,7 +50,6 @@ Not covered, and an accepted risk pending sign-off by the maintainers:
 
 - The reusable workflow `.github/workflows/stale-backport-tracker.yml`: Vault and GitHub App token steps, the Slack find, update, pin and unpin calls, and the real `gh` and Slack API behaviour (the `base:` search qualifier was checked against camunda/camunda and camunda-hub and matches both `stable/` and `self-managed/`; the post-filter stays as a safeguard). The Renovate bumps of `hashicorp/vault-action` and `slackapi/slack-github-action` are not automerged, because nothing here runs them against real Vault and Slack. The workflow calls its composite actions by commit SHA, so a pull request cannot exercise its own version of them. It is verified by a `dry_run: true` run from each caller, which prints the Slack blocks to the job summary and writes nothing.
 - The real Slack API.
-=======
 ### Self-pinned actions (`camunda/infra-global-github-actions/*`)
 
 This repository's own workflows pin its actions as `@<sha> # <family>-X.Y.Z`; Renovate bumps them via `renovate-action-versions.json5`.
@@ -81,4 +79,3 @@ Test: [`.github/workflows/test-rerun-failed-run.yml`](.github/workflows/test-rer
 | `retry-worfklow-run.yml`: wait for the run, find the error message in the annotations, rerun the failed jobs | same | the second attempt of the run |
 
 Not covered: `notify-back-on-error`, `rerun-whole-workflow` and the `approle` login. The retry workflow and `check-annotations-and-logs` run from `main`, so a change to them is tested only after merge.
->>>>>>> main
