@@ -16,7 +16,8 @@ This composite GHA can be used in any non-public repository with a `Dockerfile` 
 | use_workload_identity_auth | Use Google Workload Identity for authenticating to registry host (takes precedence over credentials if `true`) |
 | image_name                 | Docker image name (*without* registry and Docker tag), e.g. `example/image` |
 | build_args                 | Allows defining extra build-args, supply as list with \| (pipe bar) |
-| extra_tags                 | Allows defining extra tags according to the [metadata action](https://github.com/docker/metadata-action), supply as list with \| (pipe bar) |
+| tags                       | Complete [metadata-action tag rules](https://github.com/docker/metadata-action#tags-input), supply as list with \| (pipe bar). Defaults to Git branch/tag/PR tags and `latest` on the default branch. |
+| extra_tags                 | Metadata-action tag rules appended to `tags`, supply as list with \| (pipe bar) |
 | force_push                 | Allows overwriting the image push behaviour, by setting to 'true' as input |
 | build_context              | Docker build context location                      |
 | build_docker_file          | Path to the Dockerfile relative to the build context (e.g., `{context}/Dockerfile`). If empty, defaults to "Dockerfile" in the build context |
@@ -51,13 +52,26 @@ Please check out Camunda's [Github Actions Recipes](https://github.com/camunda/g
 | —                                 | 1.2.3    | —         | ✅             | ✅              | gcr.io/example/image:1.2.3                              |
 
 
-In general, the Docker tag is then derived from the Git reference (Git branch/tag name or Github PR number) and sanitized to not include special characters. [Repository's default Git branch](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-branches-in-your-repository/changing-the-default-branch) also gets the `latest` Docker tag.
+With the default `tags` input, the Docker tag is derived from the Git reference (Git branch/tag name or Github PR number) and sanitized to not include special characters. [Repository's default Git branch](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-branches-in-your-repository/changing-the-default-branch) also gets the `latest` Docker tag.
 
 The resulting image will only be pushed to the registry in those cases:
 
 1. When it was built for a Git tag.
 1. When it was built on the [repository's default Git branch](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-branches-in-your-repository/changing-the-default-branch) (e.g. `main`).
 1. When it was built for a Git branch whose name ends with `-push`.
+
+### 🏷️ Custom image tags
+
+Set `tags` to provide the complete base tag rules. `extra_tags` is appended to those rules. Every build must generate at least one enabled tag, and each published tag in a build matrix must have a single owning variant.
+
+```yaml
+tags: |
+  type=raw,value=${{ matrix.variant }}-{{sha}}
+extra_tags: |
+  type=raw,value=${{ matrix.variant }}-latest,enable={{is_default_branch}}
+```
+
+The `tags` input does not affect the push conditions above.
 
 ### Workflow Examples
 

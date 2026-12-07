@@ -1,7 +1,7 @@
 // Adds issues and pull requests of Monorepo OS pilot users to the Monorepo OS board and sets their Due Date.
 // The rules are in README.md; decide() holds them, run() applies them to the board.
 
-// Pilot users by GitHub login: Engineering Operations and Infrastructure.
+// Pilot users by GitHub login: Engineering Operations, Infrastructure and Distributed Systems.
 const ROSTER = [
   "cmur2",
   "liliancavalet",
@@ -12,6 +12,12 @@ const ROSTER = [
   "Kerruba",
   "kellervater",
   "archiebw",
+  "npepinpe",
+  "deepthidevaki",
+  "entangled90",
+  "lenaschoenburg",
+  "mkavanagh",
+  "panagiotisgts",
 ];
 
 const ISSUE_DAYS = 10;
@@ -20,6 +26,9 @@ const DUE_DATE_FIELD = "Due Date";
 // The search API allows 30 requests per minute.
 const SEARCH_PAUSE_MS = 2100;
 const ADD_RETRY_PAUSE_MS = 2000;
+// Every run shares the App's rate limits, so a busy repository can hit GitHub's secondary limit on search mid-backfill.
+const RATE_LIMIT_RETRIES = 3;
+const RATE_LIMIT_DEFAULT_WAIT_MS = 60_000;
 
 function inRoster(login, roster = ROSTER) {
   return !!login && roster.some((r) => r.toLowerCase() === login.toLowerCase());
@@ -198,6 +207,35 @@ async function apply(github, core, board, { contentId, days, reset, assign }, to
   core.info(`${contentId} is on the board, Due Date ${current ?? "empty"} → ${due}`);
 }
 
+/**
+ * How long GitHub asks to wait before retrying after a rate limit: its Retry-After, else until the limit resets, else a
+ * minute for a secondary limit that names neither. Undefined for any other error.
+ */
+function rateLimitWait(error, now = Date.now()) {
+  if (error?.status !== 403 && error?.status !== 429) return undefined;
+  const headers = error.response?.headers ?? {};
+  const retryAfter = Number(headers["retry-after"]);
+  if (retryAfter > 0) return retryAfter * 1000;
+  if (headers["x-ratelimit-remaining"] === "0" && headers["x-ratelimit-reset"]) {
+    return Math.max(0, Number(headers["x-ratelimit-reset"]) * 1000 - now) + 1000;
+  }
+  return /rate limit/i.test(error.message ?? "") ? RATE_LIMIT_DEFAULT_WAIT_MS : undefined;
+}
+
+/** Runs `request`, waiting and retrying as GitHub asks when it hits a rate limit, up to RATE_LIMIT_RETRIES times. */
+async function withRateLimitRetry(request, core, sleep) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await request();
+    } catch (error) {
+      const wait = rateLimitWait(error);
+      if (wait === undefined || attempt > RATE_LIMIT_RETRIES) throw error;
+      core.info(`Rate limited, retrying in ${Math.ceil(wait / 1000)}s (${attempt}/${RATE_LIMIT_RETRIES})`);
+      await sleep(wait);
+    }
+  }
+}
+
 /** The IDs of the issues and pull requests already on the board. */
 async function boardContentIds(github, board) {
   const ids = new Set();
@@ -233,7 +271,11 @@ async function backfill(github, core, board, repository, today, dryRun, sleep) {
   let added = 0;
   for (const login of ROSTER) {
     for (const { q, days } of backfillSearches(repository, login)) {
-      const results = await github.paginate(github.rest.search.issuesAndPullRequests, { q, per_page: 100 });
+      const results = await withRateLimitRetry(
+        () => github.paginate(github.rest.search.issuesAndPullRequests, { q, per_page: 100 }),
+        core,
+        sleep,
+      );
       await sleep(SEARCH_PAUSE_MS);
       for (const result of results) {
         if (seen.has(result.node_id)) continue;
@@ -267,4 +309,4 @@ async function run({ github, context, core, projectUrl, dryRun, now = new Date()
   await apply(github, core, await loadBoard(github, projectUrl), decision, now, dryRun, sleep);
 }
 
-module.exports = { addBusinessDays, decide, backfillSearches, parseProjectUrl, run };
+module.exports = { addBusinessDays, decide, backfillSearches, parseProjectUrl, rateLimitWait, run };

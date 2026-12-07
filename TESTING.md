@@ -20,6 +20,19 @@ Test: [`.github/workflows/test-renovate-preset.yml`](.github/workflows/test-reno
 
 Not covered: the `github-tags` lookup and the update Renovate proposes (needs a token and the network).
 
+### Docker image tags (`build-docker-image`)
+
+Test: [`.github/workflows/test-build-docker-image.yml`](.github/workflows/test-build-docker-image.yml). On a pull request it runs the action four times against `build-docker-image/test/Dockerfile` (`FROM scratch`, loaded locally, never pushed) and compares the tags in the `image_metadata` output with [`assert-tags.sh`](build-docker-image/test/assert-tags.sh).
+
+| Usage path | Covered by |
+|---|---|
+| Default tags (`pr-<number>` on a pull request) | step "Build with the default tags" |
+| `extra_tags` added to the default tags | step "Build with extra_tags" |
+| `tags` replaces the default tags | step "Build with tags" |
+| `extra_tags` added to `tags` | step "Build with tags and extra_tags" |
+
+Not covered: pushing to a registry and every authentication path, the branch, tag and `latest` rules (only pull request events run), and multi-platform builds.
+
 ### Argo CD CLI (`quay.io/argoproj/argocd`)
 
 Test: [`.github/workflows/test-preview-env.yml`](.github/workflows/test-preview-env.yml), against the real Argo CD at `argocd.int.camunda.com`. It deploys a small chart (`preview-env/test/chart`: a Namespace and a ConfigMap, so destroying the app removes its namespace) into the `infra-actions-previews` project, asserts `Synced/Healthy`, syncs it, destroys it and asserts it is gone. It prints `argocd version` (client and server), so a client/server skew shows up in the run.
@@ -74,8 +87,19 @@ Test: [`.github/workflows/test-rerun-failed-run.yml`](.github/workflows/test-rer
 
 | Usage path | Consumers | Covered by |
 |---|---|---|
-| Vault input validation: default method with AppRole-only inputs, `approle` with JWT inputs | every caller | `validate` job, against a local stub Vault that must receive no request |
+| Vault input validation: default method without JWT inputs, `vault-auth-method: approle` | every caller | `validate` job, against a local stub Vault that must receive no request |
 | Default (`jwt`) Vault login, RETRIGGER app token, dispatch of `retry-worfklow-run.yml` | camunda, camunda-docs, camunda-optimize, infra-core, c8-multi-region and others | `retry` job |
 | `retry-worfklow-run.yml`: wait for the run, find the error message in the annotations, rerun the failed jobs | same | the second attempt of the run |
 
-Not covered: `notify-back-on-error`, `rerun-whole-workflow` and the `approle` login. The retry workflow and `check-annotations-and-logs` run from `main`, so a change to them is tested only after merge.
+Not covered: `notify-back-on-error` and `rerun-whole-workflow`. The retry workflow and `check-annotations-and-logs` run from `main`, so a change to them is tested only after merge.
+
+### Generate GitHub App token from Vault secrets (`generate-github-app-token-from-vault-secrets`)
+
+Test: [`.github/workflows/test-generate-github-app-token-from-vault-secrets.yml`](.github/workflows/test-generate-github-app-token-from-vault-secrets.yml).
+
+| Usage path | Consumers | Covered by |
+|---|---|---|
+| Vault input validation: default method without JWT inputs, `vault-auth-method: approle` | every caller | `validate` job, against a local stub Vault that must receive no request |
+| Default (`jwt`) Vault login, App ID and key import, token mint | camunda, infra-core, camunda-hub, this repository and others | `mint` job: the token must read this repository |
+
+Not covered: `skip-token-revoke`, `owner` and `repositories` scoping.

@@ -1,0 +1,89 @@
+---
+name: Test build-docker-image
+
+on:
+  pull_request:
+    paths:
+    - 'build-docker-image/**'
+    - '.github/workflows/test-build-docker-image.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test-build-docker-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      IMAGE: registry.example.com/test/image
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+    - name: Checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    # Pull requests never push, so no registry authentication is involved.
+    - name: Build with the default tags
+      id: defaults
+      uses: ./build-docker-image
+      with:
+        registry_host: registry.example.com
+        image_name: test/image
+        use_workload_identity_auth: true
+        build_context: build-docker-image/test
+        docker_load: true
+    - name: Check the default tags
+      env:
+        IMAGE_METADATA: ${{ steps.defaults.outputs.image_metadata }}
+      run: build-docker-image/test/assert-tags.sh "$IMAGE_METADATA" "pr-$PR_NUMBER"
+
+    - name: Build with extra_tags
+      id: extra
+      uses: ./build-docker-image
+      with:
+        registry_host: registry.example.com
+        image_name: test/image
+        use_workload_identity_auth: true
+        build_context: build-docker-image/test
+        docker_load: true
+        extra_tags: |
+          type=raw,value=extra
+    - name: Check that extra_tags are added to the default tags
+      env:
+        IMAGE_METADATA: ${{ steps.extra.outputs.image_metadata }}
+      run: build-docker-image/test/assert-tags.sh "$IMAGE_METADATA" "pr-$PR_NUMBER" extra
+
+    - name: Build with tags
+      id: custom
+      uses: ./build-docker-image
+      with:
+        registry_host: registry.example.com
+        image_name: test/image
+        use_workload_identity_auth: true
+        build_context: build-docker-image/test
+        docker_load: true
+        tags: |
+          type=raw,value=custom-a
+    - name: Check that tags replaces the default tags
+      env:
+        IMAGE_METADATA: ${{ steps.custom.outputs.image_metadata }}
+      run: build-docker-image/test/assert-tags.sh "$IMAGE_METADATA" custom-a
+
+    - name: Build with tags and extra_tags
+      id: custom-extra
+      uses: ./build-docker-image
+      with:
+        registry_host: registry.example.com
+        image_name: test/image
+        use_workload_identity_auth: true
+        build_context: build-docker-image/test
+        docker_load: true
+        tags: |
+          type=raw,value=custom-a
+        extra_tags: |
+          type=raw,value=custom-b
+    - name: Check that extra_tags are added to tags
+      env:
+        IMAGE_METADATA: ${{ steps.custom-extra.outputs.image_metadata }}
+      run: build-docker-image/test/assert-tags.sh "$IMAGE_METADATA" custom-a custom-b

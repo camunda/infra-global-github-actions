@@ -17,7 +17,7 @@ Due Dates count business days (Monday to Friday) from today. "If empty" keeps a 
 
 Assigning the author makes them the owner of the merge, as an assignee owns an issue, both for the webapp and for anything else that reads assignees. Draft and closed pull requests are skipped. The action never removes items from the board: an issue whose assignee drops it keeps its date, and the webapp lists it under Needs attention.
 
-The backfill fills the board for a repository that starts calling the action, and rebuilds a wiped board. It leaves items already on the board alone, so it never brings back a Due Date someone cleared.
+The backfill fills the board for a repository that starts calling the action, and rebuilds a wiped board. Its searches share the Monorepo OS App's rate limits with every other run, so a search GitHub rate-limits waits as long as GitHub asks (`Retry-After`, the reset time, or a minute) and is retried up to three times. It leaves items already on the board alone, so it never brings back a Due Date someone cleared.
 
 ## Inputs
 
