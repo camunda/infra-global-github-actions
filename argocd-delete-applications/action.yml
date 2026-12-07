@@ -48,7 +48,7 @@ runs:
         exit 1
 
     - name: Setup ArgoCD CLI
-      uses: clowdhaus/argo-cd-action@946f488cf2607049c2e6ca86902ac50783927ec1 # v4.2.0
+      uses: clowdhaus/argo-cd-action@f6aa6fa5b839b45c50f26140ca844d977fb27572 # v4.2.1
       env:
         GITHUB_TOKEN: ${{ inputs.github-token }}
       with:
