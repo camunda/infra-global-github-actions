@@ -167,6 +167,13 @@
         "digest"
       ],
       "changelogUrl": "https://github.com/camunda/infra-global-github-actions/compare/{{currentDigest}}..{{newDigest}}"
-    }
+    },
+
+    // Keep last so it wins over the automerge rules above. Remove once HashiCorp rotates its signing keys (https://www.aikido.dev/blog/stolen-hashicorp-release-keys-users-at-risk).
+    {
+      description: "Pause HashiCorp updates while the reported release signing key theft is unconfirmed",
+      matchPackageNames: ["hashicorp/**"],
+      enabled: false,
+    },
   ]
 }
