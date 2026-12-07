@@ -47,6 +47,17 @@ updated_count=0
 failed_count=0
 labelled_repos=" "  # repositories whose label was already ensured in this run
 
+# Make sure the label exists in the repository (a repository that never had a stale backport has none).
+# Creating it fails when it already exists, which is fine. Done once per repository and run.
+ensure_label_exists() {
+  local repo="$1"
+  if [[ "$labelled_repos" != *" ${repo} "* ]]; then
+    gh label create "$STALE_LABEL" --repo "$repo" --color "d93f0b" \
+      --description "Backport PR open longer than the stale threshold" >/dev/null 2>&1 || true
+    labelled_repos="${labelled_repos}${repo} "
+  fi
+}
+
 DATE_PROGRAM="date"
 if command -v gdate >/dev/null; then
   DATE_PROGRAM=gdate
@@ -140,6 +151,23 @@ while IFS= read -r entry; do
       if [[ "$comment_age_seconds" -lt "$renotify_threshold_seconds" ]]; then
         echo "⏭️  PR #${bp_num}: Notified $((comment_age_seconds / 3600))h ago (< ${RENOTIFY_AFTER_DAYS}d), skipping" >&2
         skipped_count=$((skipped_count + 1))
+
+        # The cooldown is for comments only. A label that could not be added after the comment was posted
+        # is repaired here, without a new comment.
+        bp_has_label=$(jq -r --arg label "$STALE_LABEL" ".[$group_idx].backport_prs[$bp_idx].labels // [] | index(\$label) != null" "$TMPDIR_WORK/stale_data.json")
+        if [[ "$bp_has_label" != "true" ]]; then
+          if [[ "$DRY_RUN" == "true" ]]; then
+            echo "  🔍 DRY-RUN: Would add the missing ${STALE_LABEL} label to PR #${bp_num}" >&2
+          else
+            ensure_label_exists "$repo"
+            if gh pr edit "$bp_num" --add-label "$STALE_LABEL" --repo "$repo" >/dev/null 2>&1; then
+              echo "  🏷️  Added the missing ${STALE_LABEL} label" >&2
+            else
+              echo "  ❌ Failed to add the ${STALE_LABEL} label" >&2
+              failed_count=$((failed_count + 1))
+            fi
+          fi
+        fi
         continue
       fi
 
@@ -196,13 +224,7 @@ ${state_note}
         pr_failed=true
       fi
 
-      # Make sure the label exists in the repository (a repository that never had a stale backport has none).
-      # Creating it fails when it already exists, which is fine.
-      if [[ "$labelled_repos" != *" ${repo} "* ]]; then
-        gh label create "$STALE_LABEL" --repo "$repo" --color "d93f0b" \
-          --description "Backport PR open longer than the stale threshold" >/dev/null 2>&1 || true
-        labelled_repos="${labelled_repos}${repo} "
-      fi
+      ensure_label_exists "$repo"
 
       # Add stale-backport label
       if ! gh pr edit "$bp_num" --add-label "$STALE_LABEL" --repo "$repo" >/dev/null 2>&1; then

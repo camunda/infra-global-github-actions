@@ -4,11 +4,15 @@
 #   gh pr view <n> --json commits ... -> no commits
 #   gh pr view <n> --json title,...   -> $FIXTURE_DIR/original-pr.json
 #   gh api users/<login>              -> {"name": "<login> Name"}
-#   gh api repos/<r>/issues/<n>/comments -> no earlier comments (fails with STUB_FAIL=list)
+#   gh api repos/<r>/issues/<n>/comments -> no earlier comments (fails with STUB_FAIL=list;
+#                                           STUB_COMMENT=recent|old returns an earlier reminder)
 #   anything else                     -> no output
 set -euo pipefail
 
 args=("$@")
+
+# Every call is appended to $STUB_LOG when it is set, so a test can check which writes happened.
+[[ -z "${STUB_LOG:-}" ]] || printf '%s\n' "${args[*]}" >> "$STUB_LOG"
 
 jq_expr=""
 author=""
@@ -52,6 +56,14 @@ case "${args[0]:-} ${args[1]:-}" in
     # unless the test asks the listing to fail: STUB_FAIL=list
     if printf '%s\n' "${args[@]}" | grep -q '^repos/.*/comments$'; then
       [[ "${STUB_FAIL:-}" != *list* ]] || exit 1
+      # An earlier reminder by the bot, posted 1 hour or 3 days ago: STUB_COMMENT=recent|old
+      if [[ -n "${STUB_COMMENT:-}" ]]; then
+        when='1 hour ago'
+        [[ "$STUB_COMMENT" != old ]] || when='3 days ago'
+        created=$(date -u -d "$when" +%Y-%m-%dT%H:%M:%SZ)
+        jq -n --arg created "$created" '[{id: 9, created_at: $created, user: {type: "Bot"}, body: "<!-- stale-backport-bot -->"}]' | apply
+        exit 0
+      fi
     fi
     case "${args[1]}" in
       users/*) jq -n --arg n "${args[1]#users/} Name" '{name: $n}' | apply ;;

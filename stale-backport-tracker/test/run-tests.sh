@@ -121,6 +121,42 @@ else
   echo "ok   - nothing is written when comments cannot be read"
 fi
 
+# --- notify (reminder posted recently: the cooldown must not block the label) --
+# A comment followed by a failed label write leaves the PR unlabelled; the next run repairs the label
+# without posting another comment.
+bp=$(jq -r '.[0].backport_prs[0].backport_pr_number' <<< "$hub")
+hub_labelled=$(jq '.[0].backport_prs[0].labels = ["stale-backport"]' <<< "$hub")
+log="$work/gh-calls.log"
+calls() { grep -c "$1" "$log" || true; }
+
+: > "$log"
+set +e
+repair_out=$(STUB_COMMENT=recent STUB_LOG="$log" bash "$scripts/notify-stale-backports.sh" <<< "$hub" 2>&1)
+repair_rc=$?
+set -e
+check "recent reminder, no label: the run succeeds" "$repair_rc" "0"
+contains "recent reminder, no label: the label is added" "$repair_out" "Added the missing stale-backport label"
+check "recent reminder, no label: the label write is made" "$(calls "^pr edit $bp --add-label stale-backport")" "1"
+check "recent reminder, no label: no new comment" "$(calls '^pr comment')" "0"
+contains "recent reminder, no label: still counted as skipped" "$repair_out" "0 new, 0 re-notified, 1 skipped (recently notified), 0 failed"
+
+: > "$log"
+STUB_COMMENT=recent STUB_LOG="$log" bash "$scripts/notify-stale-backports.sh" <<< "$hub_labelled" > /dev/null 2>&1
+check "recent reminder, labelled: no label write" "$(calls '^pr edit')" "0"
+check "recent reminder, labelled: no new comment" "$(calls '^pr comment')" "0"
+
+: > "$log"
+dry_repair_out=$(DRY_RUN=true STUB_COMMENT=recent STUB_LOG="$log" bash "$scripts/notify-stale-backports.sh" <<< "$hub" 2>&1)
+contains "recent reminder, dry run: the label would be added" "$dry_repair_out" "Would add the missing stale-backport label"
+check "recent reminder, dry run: no label write" "$(calls '^pr edit')" "0"
+
+set +e
+repair_fail_out=$(STUB_COMMENT=recent STUB_FAIL=edit bash "$scripts/notify-stale-backports.sh" <<< "$hub" 2>&1)
+repair_fail_rc=$?
+set -e
+check "recent reminder, label write fails: the run fails" "$repair_fail_rc" "1"
+contains "recent reminder, label write fails: counted as failed" "$repair_fail_out" "0 new, 0 re-notified, 1 skipped (recently notified), 1 failed"
+
 if [[ "$failures" -gt 0 ]]; then
   echo "$failures check(s) failed"
   exit 1
