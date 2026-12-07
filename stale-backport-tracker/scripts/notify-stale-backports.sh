@@ -148,7 +148,11 @@ while IFS= read -r entry; do
         echo "🔄 DRY-RUN: Would delete old comment (id: $comment_id, age: $((comment_age_seconds / 86400))d) and recreate on PR #${bp_num}" >&2
       else
         echo "🔄 Deleting old bot comment on PR #${bp_num} (age: $((comment_age_seconds / 86400))d)..." >&2
-        gh api -X DELETE "repos/${repo}/issues/comments/${comment_id}" 2>/dev/null || true
+        if ! gh api -X DELETE "repos/${repo}/issues/comments/${comment_id}" 2>/dev/null; then
+          echo "  ❌ Failed to delete the previous reminder on PR #${bp_num}" >&2
+          failed_count=$((failed_count + 1))
+          continue
+        fi
       fi
       updated_count=$((updated_count + 1))
     fi
