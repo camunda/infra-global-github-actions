@@ -120,6 +120,31 @@ on:
         required: false
         default: true
         type: boolean
+    outputs:
+      collect_job_id:
+        description: Check run ID of the collect job, for `observe-build-status` `job_id`.
+        value: ${{ jobs.collect.outputs.job_id }}
+      collect_result:
+        description: Result of collecting and validating the stale backports (`success`, `failure`, `cancelled`).
+        value: ${{ jobs.results.outputs.collect_result }}
+      notify_github_job_id:
+        description: Check run ID of the notify-github job. Empty when it was skipped.
+        value: ${{ jobs.notify-github.outputs.job_id }}
+      notify_github_result:
+        description: Result of the notify-github job (`skipped` when nothing was to be notified).
+        value: ${{ jobs.results.outputs.notify_github_result }}
+      notify_slack_job_id:
+        description: Check run ID of the notify-slack job. Empty when it was skipped.
+        value: ${{ jobs.notify-slack.outputs.job_id }}
+      notify_slack_result:
+        description: Result of the notify-slack job (`skipped` when `notify_slack` is false).
+        value: ${{ jobs.results.outputs.notify_slack_result }}
+      summary_job_id:
+        description: Check run ID of the summary job.
+        value: ${{ jobs.summary.outputs.job_id }}
+      summary_result:
+        description: Result of the summary job.
+        value: ${{ jobs.results.outputs.summary_result }}
     secrets:
       VAULT_ADDR:
         required: true
@@ -147,6 +172,7 @@ jobs:
     permissions:
       id-token: write  # Vault JWT login
     outputs:
+      job_id: ${{ job.check_run_id }}
       stale_data: ${{ steps.collect.outputs.stale-data }}
       has_stale: ${{ steps.collect.outputs.has-stale }}
       total_stale: ${{ steps.collect.outputs.total-stale }}
@@ -219,6 +245,8 @@ jobs:
     if: needs.collect.outputs.has_stale == 'true' && inputs.notify_github
     runs-on: ubuntu-slim
     timeout-minutes: 10
+    outputs:
+      job_id: ${{ job.check_run_id }}
     permissions:
       id-token: write  # Vault JWT login
     steps:
@@ -260,6 +288,8 @@ jobs:
     if: inputs.notify_slack
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      job_id: ${{ job.check_run_id }}
     permissions:
       id-token: write  # Vault JWT login
     steps:
@@ -561,6 +591,8 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      job_id: ${{ job.check_run_id }}
     steps:
     - name: Write job summary
       env:
@@ -603,3 +635,20 @@ jobs:
             ] | join("\n"))
           '
         } >> "$GITHUB_STEP_SUMMARY"
+
+  # The reusable workflow cannot expose another job's result directly, so this job collects them for the caller.
+  # The caller reports each job to CI Health with `observe-build-status` (`job_name`, `job_id`, `build_status`).
+  results:
+    name: Report job results
+    needs: [collect, validate, notify-github, notify-slack, summary]
+    if: always()
+    runs-on: ubuntu-slim
+    timeout-minutes: 2
+    outputs:
+      collect_result: ${{ needs.collect.result == 'success' && needs.validate.result || needs.collect.result }}
+      notify_github_result: ${{ needs.notify-github.result }}
+      notify_slack_result: ${{ needs.notify-slack.result }}
+      summary_result: ${{ needs.summary.result }}
+    steps:
+    - name: Report job results
+      run: echo "Job results are exposed as outputs of this job."
