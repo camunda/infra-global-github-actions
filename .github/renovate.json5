@@ -79,6 +79,9 @@
         "slackapi/slack-github-action",
       ],
       automerge: false,
+      // The general rule above also adds the `automerge` label, and the weekly automerge.yml merges every
+      // PR with that label unless it has `no-merge`.
+      addLabels: ["no-merge"],
     },
     {
       matchUpdateTypes: ["major", "minor", "patch"],
@@ -156,15 +159,16 @@
       extractVersion: "^v(?<version>.*)$",
     },
     // Self-pinned sub-actions (`# <family>-X.Y.Z`, see renovate-action-versions.json5).
-    // Gated by .github/workflows/maintenance.yml, which runs both actions for real
+    // Gated by .github/workflows/maintenance.yml, which runs the action for real
     // on every PR, the bump PR included. See TESTING.md#self-pinned-actions
-    // pull-request (release.yml, automerge.yml) and add-to-monorepo-os are not
-    // exercised on PRs and stay manual.
+    // pull-request (release.yml, automerge.yml), add-to-monorepo-os and
+    // generate-github-app-token-from-vault-secrets are not covered well enough and stay manual:
+    // the last one is also used by stale-backport-tracker.yml with several repositories and another
+    // owner, which no test here exercises (it only checks access to this repository).
     {
       matchUpdateTypes: ["major", "minor", "patch"],
       matchDepNames: [
         "camunda/infra-global-github-actions/configure-maintenance-pull-request",
-        "camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets",
       ],
       addLabels: ["automerge"],
       automerge: true,

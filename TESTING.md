@@ -70,11 +70,13 @@ This repository's own workflows pin its actions as `@<sha> # <family>-X.Y.Z`; Re
 | Pinned family | Used in | Runs on the bump PR | Automerge |
 |---|---|---|---|
 | `configure-maintenance-pull-request` | `maintenance.yml` | yes (`pull_request: opened, labeled, synchronize`); label, project and reviewer are applied on `opened` only | major, minor, patch |
-| `generate-github-app-token-from-vault-secrets` | `maintenance.yml`, `add-to-monorepo-os.yml` | yes, on every push via `maintenance.yml` (Vault JWT login and token mint) | major, minor, patch |
+| `generate-github-app-token-from-vault-secrets` | `maintenance.yml`, `add-to-monorepo-os.yml`, `stale-backport-tracker.yml` | yes, on every push via `maintenance.yml` (Vault JWT login and token mint, access to this repository only) | manual |
 | `pull-request` (`validate-title`, `release`, `automerge`) | `validate-title.yml`, `release.yml`, `automerge.yml` | only `validate-title`; `release` runs on push to `main`, `automerge` on a weekly cron | manual |
 | `add-to-monorepo-os` | `add-to-monorepo-os.yml` | no (pilot users only; unit tests cover HEAD, not the pin) | manual |
 
 `maintenance.yml` asserts the outcome: on every run the generated token reads this repository, and on `opened` and `synchronize` runs of Renovate PRs the `dependency-upgrade` label is set (and the `infra-maintenance-dri` team requested on `opened`).
+
+Automerge for `generate-github-app-token-from-vault-secrets` needs a PR-time test of the usages `maintenance.yml` does not cover first: a list of several `repositories` and an `owner` other than this repository (both used by `stale-backport-tracker.yml`).
 
 Automerge for `pull-request` and `add-to-monorepo-os` needs a PR-time test of the pinned action first:
 
