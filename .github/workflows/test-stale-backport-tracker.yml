@@ -1,11 +1,13 @@
 ---
-# Offline tests of the stale-backport-tracker scripts and composite actions, against a stubbed GitHub CLI.
+# Offline tests of the stale-backport-tracker scripts and composite actions, against a stubbed GitHub CLI,
+# and a guard that a change to the reusable workflow comes with a releasable change in the package folder.
 name: Test stale-backport-tracker
 
 on:
   pull_request:
     paths:
     - 'stale-backport-tracker/**'
+    - '.github/workflows/stale-backport-tracker.yml'
     - '.github/workflows/test-stale-backport-tracker.yml'
 
 permissions: {}
@@ -91,3 +93,33 @@ jobs:
         github-token: unused
         stale-data: ${{ steps.collect.outputs.stale-data }}
         dry-run: "true"
+
+  release-guard:
+    name: Workflow change is releasable
+    # release-please releases the package only for commits that touch stale-backport-tracker/, so a change to
+    # the reusable workflow alone would never reach the callers (see stale-backport-tracker/README.md).
+    # Renovate bumps made only inside the workflow are exempt: they wait for the next release.
+    if: github.event.pull_request.user.login != 'renovate[bot]'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+    - name: Check that a workflow change comes with a package change
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPOSITORY: ${{ github.repository }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+      run: |
+        files=$(gh api --paginate "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files" --jq '.[].filename')
+        if ! grep -qx '.github/workflows/stale-backport-tracker.yml' <<< "$files"; then
+          echo "The reusable workflow is not changed, nothing to check."
+          exit 0
+        fi
+        if grep -q '^stale-backport-tracker/' <<< "$files"; then
+          echo "The workflow change comes with a change under stale-backport-tracker/, so release-please releases it."
+          exit 0
+        fi
+        echo "::error file=.github/workflows/stale-backport-tracker.yml::This pull request changes the reusable workflow but nothing under stale-backport-tracker/. release-please would not release it, so callers would never get the change. Include a change in stale-backport-tracker/ in the same pull request (for an input change, the inputs table in stale-backport-tracker/README.md)."
+        exit 1

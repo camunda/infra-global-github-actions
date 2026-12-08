@@ -58,6 +58,7 @@ Test: [`.github/workflows/test-stale-backport-tracker.yml`](.github/workflows/te
 | `notify-github`: dry run (comment body, mentions), real writes, a failed comment or label fails the run | same | `run-tests.sh` "notify" checks, job `actions` |
 | `collect`: a PR by the backport author without a `Backport of #N` line is ignored | camunda-hub | `run-tests.sh` "collect" checks |
 | `collect`: camunda-hub's backport author (`camunda-hub-helper`) is found only through `backport_authors` | camunda-hub | `run-tests.sh` "collect" checks |
+| A change to the reusable workflow is released: it must come with a change under `stale-backport-tracker/` (Renovate pull requests exempt) | camunda, camunda-hub | job `release-guard` |
 
 Not covered, and an accepted risk pending sign-off by the maintainers:
 
