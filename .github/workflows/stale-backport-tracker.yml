@@ -202,7 +202,7 @@ jobs:
 
     - name: Collect stale backport PRs
       id: collect
-      uses: camunda/infra-global-github-actions/stale-backport-tracker/collect@a00a2cd3090c367711d4ca04b2f71e3354e58c45  # stale-backport-tracker-0.0.0
+      uses: camunda/infra-global-github-actions/stale-backport-tracker/collect@e0a612b475b2267e8affcbbbd4e23f7ec076e2cf  # stale-backport-tracker-0.0.0
       with:
         github-token: ${{ steps.github-token.outputs.token }}
         repositories: ${{ inputs.repositories }}
@@ -274,7 +274,7 @@ jobs:
         repositories: ${{ steps.names.outputs.names }}
 
     - name: Notify stale backport PRs
-      uses: camunda/infra-global-github-actions/stale-backport-tracker/notify-github@a00a2cd3090c367711d4ca04b2f71e3354e58c45  # stale-backport-tracker-0.0.0
+      uses: camunda/infra-global-github-actions/stale-backport-tracker/notify-github@e0a612b475b2267e8affcbbbd4e23f7ec076e2cf  # stale-backport-tracker-0.0.0
       with:
         github-token: ${{ steps.github-token.outputs.token }}
         stale-data: ${{ needs.collect.outputs.stale_data }}
@@ -372,7 +372,7 @@ jobs:
 
     - name: Format Slack report
       id: format
-      uses: camunda/infra-global-github-actions/stale-backport-tracker/format-slack@a00a2cd3090c367711d4ca04b2f71e3354e58c45  # stale-backport-tracker-0.0.0
+      uses: camunda/infra-global-github-actions/stale-backport-tracker/format-slack@e0a612b475b2267e8affcbbbd4e23f7ec076e2cf  # stale-backport-tracker-0.0.0
       with:
         stale-data: ${{ needs.collect.outputs.stale_data }}
         repositories: ${{ inputs.repositories }}
