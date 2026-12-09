@@ -202,7 +202,7 @@ jobs:
 
     - name: Collect stale backport PRs
       id: collect
-      uses: camunda/infra-global-github-actions/stale-backport-tracker/collect@e0a612b475b2267e8affcbbbd4e23f7ec076e2cf  # stale-backport-tracker-0.0.0
+      uses: $/stale-backport-tracker/collect
       with:
         github-token: ${{ steps.github-token.outputs.token }}
         repositories: ${{ inputs.repositories }}
