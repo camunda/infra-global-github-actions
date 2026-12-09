@@ -49,7 +49,7 @@ The `infra-actions-previews` Argo CD project and its token are defined in `camun
 
 ### Stale backport tracker (`stale-backport-tracker`)
 
-Test: [`.github/workflows/test-stale-backport-tracker.yml`](.github/workflows/test-stale-backport-tracker.yml), offline, against a stub `gh` (`stale-backport-tracker/test/bin/gh`) that serves generated fixtures. The `scripts` job runs `stale-backport-tracker/test/run-tests.sh` over the collect, format and notify scripts. The `actions` job runs the three composite actions through the stub and asserts their outputs.
+Test: [`.github/workflows/test-stale-backport-tracker.yml`](.github/workflows/test-stale-backport-tracker.yml), offline, against a stub `gh` (`stale-backport-tracker/test/bin/gh`) that serves generated fixtures. The `scripts` job runs `stale-backport-tracker/test/run-tests.sh` over the collect, format and notify scripts. The `actions` job runs the composite actions through the stub and asserts their outputs; `notify-slack` runs only in dry run, against an unreachable Vault and an empty Slack token.
 
 | Usage path | Consumers | Covered by |
 |---|---|---|
@@ -58,11 +58,12 @@ Test: [`.github/workflows/test-stale-backport-tracker.yml`](.github/workflows/te
 | `notify-github`: dry run (comment body, mentions), real writes, a failed comment or label fails the run | same | `run-tests.sh` "notify" checks, job `actions` |
 | `collect`: a PR by the backport author without a `Backport of #N` line is ignored | camunda-hub | `run-tests.sh` "collect" checks |
 | `collect`: camunda-hub's backport author (`camunda-hub-helper`) is found only through `backport_authors` | camunda-hub | `run-tests.sh` "collect" checks |
-| A change to the reusable workflow is released: it must come with a change under `stale-backport-tracker/` (Renovate pull requests exempt) | camunda, camunda-hub | job `release-guard` |
+| `notify-slack`: dry run tolerates a Vault failure, posts nothing and writes the summary | same | job `actions` |
+| A change to the reusable workflow is released: it must come with a change under `stale-backport-tracker/` | camunda, camunda-hub | job `release-guard` |
 
 Not covered, and an accepted risk pending sign-off by the maintainers:
 
-- The reusable workflow `.github/workflows/stale-backport-tracker.yml`: Vault and GitHub App token steps, the Slack find, update, pin and unpin calls, and the real `gh` and Slack API behaviour (the `base:` search qualifier was checked against camunda/camunda and camunda-hub and matches both `stable/` and `self-managed/`; the post-filter stays as a safeguard). The Renovate bumps of `hashicorp/vault-action` and `slackapi/slack-github-action` are not automerged, because nothing here runs them against real Vault and Slack. The workflow calls its composite actions by commit SHA, so a pull request cannot exercise its own version of them. It is verified by a `dry_run: true` run from each caller, which prints the Slack blocks to the job summary and writes nothing.
+- The reusable workflow `.github/workflows/stale-backport-tracker.yml`: Vault and GitHub App token steps, the Slack find, update, pin and unpin calls, and the real `gh` and Slack API behaviour (the `base:` search qualifier was checked against camunda/camunda and camunda-hub and matches both `stable/` and `self-managed/`; the post-filter stays as a safeguard). The Renovate bumps of `hashicorp/vault-action` and `slackapi/slack-github-action` are not automerged, because nothing here runs them against real Vault and Slack. Its `$/` references resolve only when a caller calls the workflow, not on this repository's pull requests (checked once from camunda/camunda, run 48300984775). It is verified by a `dry_run: true` run from each caller, which prints the Slack blocks to the job summary and writes nothing.
 - The real Slack API.
 ### Self-pinned actions (`camunda/infra-global-github-actions/*`)
 

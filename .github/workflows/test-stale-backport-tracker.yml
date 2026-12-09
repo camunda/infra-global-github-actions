@@ -1,6 +1,6 @@
 ---
-# Offline tests of the stale-backport-tracker scripts and composite actions, against a stubbed GitHub CLI,
-# and a guard that a change to the reusable workflow comes with a releasable change in the package folder.
+# Tests of the stale-backport-tracker scripts and composite actions, against a stubbed GitHub CLI (offline,
+# except one read-only Slack call in the notify-slack dry run, which Slack answers with not_authed), and a guard that a change to the reusable workflow comes with a releasable change in the package folder.
 name: Test stale-backport-tracker
 
 on:
@@ -94,12 +94,26 @@ jobs:
         stale-data: ${{ steps.collect.outputs.stale-data }}
         dry-run: "true"
 
+    # Vault is unreachable and the Slack token empty, so this covers the dry-run path: the Vault failure is
+    # tolerated, the channel is read (Slack answers not_authed) and the summary is written, with nothing posted.
+    - name: Notify on Slack (dry run)
+      uses: ./stale-backport-tracker/notify-slack
+      with:
+        blocks: ${{ steps.format.outputs.blocks }}
+        report-title: Stale Hub Backports
+        channel-id: C0000000000
+        dry-run: "true"
+        slack-vault-path: secret/data/unused
+        slack-bot-token-vault-key: UNUSED
+        vault-url: http://127.0.0.1:1
+        vault-jwt-role: unused
+        vault-jwt-path: unused
+        vault-jwt-audience: unused
+
   release-guard:
     name: Workflow change is releasable
     # release-please releases the package only for commits that touch stale-backport-tracker/, so a change to
     # the reusable workflow alone would never reach the callers (see stale-backport-tracker/README.md).
-    # Renovate bumps made only inside the workflow are exempt: they wait for the next release.
-    if: github.event.pull_request.user.login != 'renovate[bot]'
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:

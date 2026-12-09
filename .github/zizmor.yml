@@ -58,6 +58,10 @@ rules:
         # No `camunda/*` exemption: this repository's references to itself are
         # pinned the same way, as `@<sha> # <family>-X.Y.Z`, and kept current by
         # the `renovate-action-versions.json5` preset this repository extends.
+        # Exception: .github/workflows/stale-backport-tracker.yml calls this
+        # repository's actions as `uses: $/path` (no ref; GitHub resolves it to
+        # the commit the caller pinned), so a self-pin bump never lands in the
+        # workflow file, which release-please does not release.
         "*": hash-pin
 
   # --- audits not adopted (yet) ----------------------------------------------
@@ -80,7 +84,9 @@ rules:
     disable: true
 
   # self-repository's fix ($/...) isn't recognized by actionlint 1.7.12 yet,
-  # which would trade this failure for an actionlint one.
+  # which would trade this failure for an actionlint one. The one file already
+  # on $/ (stale-backport-tracker.yml) has a scoped actionlint ignore instead
+  # (actionlint/actionlint.yaml); enable this audit when actionlint supports $/.
   self-repository:
     disable: true
 

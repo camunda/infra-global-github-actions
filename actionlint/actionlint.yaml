@@ -72,5 +72,13 @@ config-variables: null
 # "ignore" is an array of regular expression patterns. Matched error messages
 # are ignored. This is similar to the "-ignore" command line option.
 paths:
-#  .github/workflows/**/*.yml:
-#    ignore: []
+  # TEMPORARY: the stale-backport-tracker reusable workflow calls this repository's actions with GitHub's
+  # self-repository syntax (`uses: $/path`, no @ref; it resolves to the workflow's own repository at the
+  # commit the caller pinned). actionlint 1.7.12 does not know the syntax yet and reports a missing ref.
+  # Scoped to that one file and to `$/` references only, so a real missing ref elsewhere still fails.
+  # This file is also the default config of the shared actionlint action, so other repositories get the
+  # entry too; it only affects a file at this path that uses `$/`. Remove it, and enable zizmor's
+  # self-repository audit (.github/zizmor.yml), once an actionlint release supports `$/`.
+  .github/workflows/stale-backport-tracker.yml:
+    ignore:
+      - 'specifying action "\$/[^"]+" in invalid format because ref is missing'

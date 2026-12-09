@@ -187,7 +187,7 @@ jobs:
 
     - name: Generate GitHub token
       id: github-token
-      uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@6644ac7ceab8e1b32359cc25a5161c46156fc319  # generate-github-app-token-from-vault-secrets-1.3.0
+      uses: $/generate-github-app-token-from-vault-secrets
       with:
         github-app-id-vault-key: ${{ inputs.github_app_id_vault_key }}
         github-app-id-vault-path: ${{ inputs.github_app_vault_path }}
@@ -260,7 +260,7 @@ jobs:
 
     - name: Generate GitHub token
       id: github-token
-      uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@6644ac7ceab8e1b32359cc25a5161c46156fc319  # generate-github-app-token-from-vault-secrets-1.3.0
+      uses: $/generate-github-app-token-from-vault-secrets
       with:
         github-app-id-vault-key: ${{ inputs.github_app_id_vault_key }}
         github-app-id-vault-path: ${{ inputs.github_app_vault_path }}
@@ -274,7 +274,7 @@ jobs:
         repositories: ${{ steps.names.outputs.names }}
 
     - name: Notify stale backport PRs
-      uses: camunda/infra-global-github-actions/stale-backport-tracker/notify-github@e0a612b475b2267e8affcbbbd4e23f7ec076e2cf  # stale-backport-tracker-0.0.0
+      uses: $/stale-backport-tracker/notify-github
       with:
         github-token: ${{ steps.github-token.outputs.token }}
         stale-data: ${{ needs.collect.outputs.stale_data }}
@@ -305,7 +305,7 @@ jobs:
       id: github-token
       # Only for the user map. Without a token the download below is skipped and the report falls back to plain names.
       continue-on-error: true
-      uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@6644ac7ceab8e1b32359cc25a5161c46156fc319  # generate-github-app-token-from-vault-secrets-1.3.0
+      uses: $/generate-github-app-token-from-vault-secrets
       with:
         github-app-id-vault-key: ${{ inputs.user_map_app_id_vault_key }}
         github-app-id-vault-path: ${{ inputs.user_map_vault_path }}
@@ -318,37 +318,6 @@ jobs:
         vault-url: ${{ secrets.VAULT_ADDR }}
         owner: ${{ steps.user-map-repo.outputs.owner }}
         repositories: ${{ steps.user-map-repo.outputs.name }}
-
-    - name: Get Slack secrets from Vault
-      id: secrets
-      # A dry run reads the channel (find step) but never writes. Where the caller's Vault role cannot read the Slack
-      # secrets yet, a dry run still shows the report; the find step then reports that Slack could not be read.
-      continue-on-error: ${{ inputs.dry_run }}
-      uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc  # v4.0.0
-      with:
-        url: ${{ secrets.VAULT_ADDR }}
-        method: jwt
-        role: ${{ secrets.VAULT_JWT_ROLE }}
-        path: ${{ secrets.VAULT_JWT_PATH }}
-        jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-        exportEnv: false
-        secrets: |
-          ${{ inputs.slack_vault_path }} ${{ inputs.slack_bot_token_vault_key }} | SLACK_BOT_TOKEN;
-          ${{ inputs.slack_channel_id_vault_key != '' && format('{0} {1} | SLACK_CHANNEL_ID_FROM_VAULT;', inputs.slack_vault_path, inputs.slack_channel_id_vault_key) || '' }}
-
-    - name: Resolve the Slack channel
-      id: channel
-      env:
-        CHANNEL_FROM_INPUT: ${{ inputs.slack_channel_id }}
-        CHANNEL_FROM_VAULT: ${{ steps.secrets.outputs.SLACK_CHANNEL_ID_FROM_VAULT }}
-        DRY_RUN: ${{ inputs.dry_run }}
-      run: |
-        channel="${CHANNEL_FROM_INPUT:-$CHANNEL_FROM_VAULT}"
-        if [[ -z "$channel" && "$DRY_RUN" != "true" ]]; then
-          echo "::error::notify_slack is true but neither slack_channel_id nor slack_channel_id_vault_key resolves to a channel ID" >&2
-          exit 1
-        fi
-        echo "id=$channel" >> "$GITHUB_OUTPUT"
 
     - name: Download GitHub-Slack user map
       env:
@@ -372,7 +341,7 @@ jobs:
 
     - name: Format Slack report
       id: format
-      uses: camunda/infra-global-github-actions/stale-backport-tracker/format-slack@e0a612b475b2267e8affcbbbd4e23f7ec076e2cf  # stale-backport-tracker-0.0.0
+      uses: $/stale-backport-tracker/format-slack
       with:
         stale-data: ${{ needs.collect.outputs.stale_data }}
         repositories: ${{ inputs.repositories }}
@@ -382,208 +351,23 @@ jobs:
         user-map-file: /tmp/slack-user-map.json
         user-map-fallback: ${{ env.SLACK_USER_MAP_FALLBACK }}
 
-    - name: Show the Slack report instead of posting it (dry run)
-      if: inputs.dry_run
-      env:
-        BLOCKS: ${{ steps.format.outputs.blocks }}
-        CHANNEL_ID: ${{ steps.channel.outputs.id }}
-      run: |
-        {
-          echo "## 🔍 Slack report (dry run, nothing was posted)"
-          echo ""
-          echo "Channel: \`${CHANNEL_ID:-not set}\`"
-          echo ""
-          echo '```json'
-          printf '%s' "$BLOCKS" | jq .
-          echo '```'
-        } >> "$GITHUB_STEP_SUMMARY"
-
-    - name: Find existing Slack message to update
-      id: find-message
-      # Read-only (conversations.history, pins.list), so it also runs in a dry run.
-      continue-on-error: true
-      env:
-        SLACK_BOT_TOKEN: ${{ steps.secrets.outputs.SLACK_BOT_TOKEN }}
-        SLACK_CHANNEL: ${{ steps.channel.outputs.id }}
-        REPORT_TITLE: ${{ inputs.report_title }}
-      run: |
-        # Look for the bot's most recent report message posted today (since midnight UTC)
-        oldest=$(date -u -d 'today 00:00:00' +%s 2>/dev/null || date -u -v0H -v0M -v0S +%s)
-        response=$(curl -s \
-          -H "Authorization: Bearer ${SLACK_BOT_TOKEN}" \
-          "https://slack.com/api/conversations.history?channel=${SLACK_CHANNEL}&oldest=${oldest}&limit=50")
-
-        # Debug: show API status
-        echo "API ok: $(echo "$response" | jq -r '.ok')" >&2
-        echo "API error: $(echo "$response" | jq -r '.error // "none"')" >&2
-        echo "Messages count: $(echo "$response" | jq '[(.messages // [])] | length')" >&2
-        echo "api_ok=$(echo "$response" | jq -r '.ok // "false"')" >> "$GITHUB_OUTPUT"
-        echo "api_error=$(echo "$response" | jq -r '.error // "none"')" >> "$GITHUB_OUTPUT"
-
-        # Find the most recent message from this bot containing the report title
-        message_ts=$(echo "$response" | jq -r --arg title "$REPORT_TITLE" '
-          [(.messages // [])[] | select(
-            .bot_id != null and
-            (.blocks[]?.text?.text? // "" | ascii_downcase | contains($title | ascii_downcase))
-          )] | first | .ts // ""')
-
-        if [[ -n "$message_ts" ]]; then
-          echo "Found existing message: $message_ts — will update" >&2
-          echo "message_ts=$message_ts" >> "$GITHUB_OUTPUT"
-          echo "found=true" >> "$GITHUB_OUTPUT"
-
-          # Check if the existing message is already pinned
-          pinned_response=$(curl -s \
-            -H "Authorization: Bearer ${SLACK_BOT_TOKEN}" \
-            "https://slack.com/api/pins.list?channel=${SLACK_CHANNEL}")
-          pins_ok=$(echo "$pinned_response" | jq -r '.ok')
-          pins_error=$(echo "$pinned_response" | jq -r '.error // "none"')
-          echo "pins.list ok: $pins_ok, error: $pins_error" >&2
-          if [[ "$pins_ok" != "true" ]]; then
-            echo "pins.list failed — defaulting is_pinned=false" >&2
-            echo "is_pinned=false" >> "$GITHUB_OUTPUT"
-          else
-            is_pinned=$(echo "$pinned_response" | jq -r --arg ts "$message_ts" '
-              [(.items // [])[] | select(.type == "message" and .message.ts == $ts)] | length | . > 0')
-            echo "Message is already pinned: $is_pinned" >&2
-            echo "is_pinned=$is_pinned" >> "$GITHUB_OUTPUT"
-          fi
-        else
-          echo "No existing message found — will post new" >&2
-          echo "found=false" >> "$GITHUB_OUTPUT"
-          echo "is_pinned=false" >> "$GITHUB_OUTPUT"
-        fi
-
-    - name: Show what the Slack steps would do (dry run)
-      if: inputs.dry_run
-      env:
-        API_OK: ${{ steps.find-message.outputs.api_ok }}
-        API_ERROR: ${{ steps.find-message.outputs.api_error }}
-        FOUND: ${{ steps.find-message.outputs.found }}
-        MESSAGE_TS: ${{ steps.find-message.outputs.message_ts }}
-        IS_PINNED: ${{ steps.find-message.outputs.is_pinned }}
-        PIN_REPORT: ${{ inputs.pin_report }}
-      run: |
-        {
-          echo ""
-          echo "### What a real run would do in Slack"
-          echo ""
-          if [[ "$API_OK" != "true" ]]; then
-            echo "⚠️ Slack could not be read (\`${API_ERROR:-no token or no response}\`), so the existing report is unknown."
-            echo "Check that the Vault role can read the Slack secrets, and that the bot is in the channel with the history and pins read scopes."
-          elif [[ "$FOUND" == "true" ]]; then
-            echo "- Update the existing report \`${MESSAGE_TS}\` in place."
-            if [[ "$PIN_REPORT" != "true" ]]; then echo "- Not pinned: \`pin_report\` is off.";
-            elif [[ "$IS_PINNED" == "true" ]]; then echo "- It is already pinned."; else echo "- Pin it."; fi
-          elif [[ "$PIN_REPORT" != "true" ]]; then
-            echo "- Post a new report. It is not pinned (\`pin_report\` is off), and no pin is removed."
-          else
-            echo "- Post a new report, pin it, then unpin the earlier reports with this title."
-          fi
-          echo ""
-          echo "Nothing was posted, updated, pinned or unpinned."
-        } >> "$GITHUB_STEP_SUMMARY"
-
-    - name: Update existing Slack message
-      if: ${{ !inputs.dry_run && steps.find-message.outputs.found == 'true' }}
-      uses: slackapi/slack-github-action@0d95c9a7becc1e6e297d76df9bc735c44f4cbcbc  # v3.0.5
-      continue-on-error: true
+    # Vault and the Slack API calls are in the notify-slack action, so the Renovate bumps of
+    # hashicorp/vault-action and slackapi/slack-github-action change the package and are released.
+    - name: Post or update the Slack report
+      uses: $/stale-backport-tracker/notify-slack
       with:
-        method: chat.update
-        token: ${{ steps.secrets.outputs.SLACK_BOT_TOKEN }}
-        payload: |
-          channel: "${{ steps.channel.outputs.id }}"
-          ts: "${{ steps.find-message.outputs.message_ts }}"
-          text: "Stale backport report"
-          blocks: ${{ steps.format.outputs.blocks }}
-
-    - name: Pin existing Slack message if not already pinned
-      if: ${{ !inputs.dry_run && inputs.pin_report && steps.find-message.outputs.found == 'true' && steps.find-message.outputs.is_pinned == 'false' }}
-      continue-on-error: true
-      env:
-        SLACK_BOT_TOKEN: ${{ steps.secrets.outputs.SLACK_BOT_TOKEN }}
-        SLACK_CHANNEL: ${{ steps.channel.outputs.id }}
-        MESSAGE_TS: ${{ steps.find-message.outputs.message_ts }}
-      run: |
-        response=$(curl -s -X POST "https://slack.com/api/pins.add" \
-          -H "Authorization: Bearer ${SLACK_BOT_TOKEN}" \
-          -H "Content-Type: application/json" \
-          -d "{\"channel\":\"${SLACK_CHANNEL}\",\"timestamp\":\"${MESSAGE_TS}\"}")
-        ok=$(echo "$response" | jq -r '.ok')
-        err=$(echo "$response" | jq -r '.error // "none"')
-        echo "pins.add ok: $ok, error: $err" >&2
-        [[ "$ok" == "true" || "$err" == "already_pinned" ]]
-
-    - name: Post new Slack message
-      id: post-message
-      if: ${{ !inputs.dry_run && steps.find-message.outputs.found != 'true' }}
-      uses: slackapi/slack-github-action@0d95c9a7becc1e6e297d76df9bc735c44f4cbcbc  # v3.0.5
-      continue-on-error: true
-      with:
-        method: chat.postMessage
-        token: ${{ steps.secrets.outputs.SLACK_BOT_TOKEN }}
-        payload: |
-          channel: "${{ steps.channel.outputs.id }}"
-          text: "Stale backport report"
-          blocks: ${{ steps.format.outputs.blocks }}
-
-    - name: Pin new Slack message
-      id: pin-new
-      if: ${{ !inputs.dry_run && inputs.pin_report && steps.find-message.outputs.found != 'true' }}
-      continue-on-error: true
-      env:
-        SLACK_BOT_TOKEN: ${{ steps.secrets.outputs.SLACK_BOT_TOKEN }}
-        SLACK_CHANNEL: ${{ steps.channel.outputs.id }}
-        POST_RESPONSE: ${{ steps.post-message.outputs.response }}
-      run: |
-        message_ts=$(echo "$POST_RESPONSE" | jq -r '.ts // empty')
-        if [[ -z "$message_ts" ]]; then
-          echo "No message ts in response, skipping pin" >&2
-          exit 0
-        fi
-        response=$(curl -s -X POST "https://slack.com/api/pins.add" \
-          -H "Authorization: Bearer ${SLACK_BOT_TOKEN}" \
-          -H "Content-Type: application/json" \
-          -d "{\"channel\":\"${SLACK_CHANNEL}\",\"timestamp\":\"${message_ts}\"}")
-        ok=$(echo "$response" | jq -r '.ok')
-        err=$(echo "$response" | jq -r '.error // "none"')
-        echo "pins.add ok: $ok, error: $err" >&2
-        [[ "$ok" == "true" || "$err" == "already_pinned" ]]
-        echo "ts=$message_ts" >> "$GITHUB_OUTPUT"
-
-    # Only after the replacement is posted and pinned, so a failed post or pin never leaves the channel without a report.
-    - name: Unpin the previous Slack report
-      if: ${{ !inputs.dry_run && steps.pin-new.outputs.ts != '' }}
-      continue-on-error: true  # a leftover old pin is harmless; the next run removes it
-      env:
-        SLACK_BOT_TOKEN: ${{ steps.secrets.outputs.SLACK_BOT_TOKEN }}
-        SLACK_CHANNEL: ${{ steps.channel.outputs.id }}
-        REPORT_TITLE: ${{ inputs.report_title }}
-        NEW_TS: ${{ steps.pin-new.outputs.ts }}
-      run: |
-        pinned=$(curl -s \
-          -H "Authorization: Bearer ${SLACK_BOT_TOKEN}" \
-          "https://slack.com/api/pins.list?channel=${SLACK_CHANNEL}")
-        pins_ok=$(echo "$pinned" | jq -r '.ok')
-        echo "pins.list ok: $pins_ok, error: $(echo "$pinned" | jq -r '.error // "none"')" >&2
-        if [[ "$pins_ok" != "true" ]]; then
-          echo "pins.list failed — skipping unpin" >&2
-          exit 0
-        fi
-        echo "$pinned" | jq -r --arg title "$REPORT_TITLE" --arg new "$NEW_TS" '
-          [(.items // [])[] | select(
-            .type == "message" and
-            .message.ts != $new and
-            .message.bot_id != null and
-            (.message.blocks[]?.text?.text? // "" | ascii_downcase | contains($title | ascii_downcase))
-          ) | .message.ts] | .[]' | while read -r ts; do
-          echo "Unpinning old message: $ts" >&2
-          resp=$(curl -s -X POST "https://slack.com/api/pins.remove" \
-            -H "Authorization: Bearer ${SLACK_BOT_TOKEN}" \
-            -H "Content-Type: application/json" \
-            -d "{\"channel\":\"${SLACK_CHANNEL}\",\"timestamp\":\"${ts}\"}")
-          echo "pins.remove ok: $(echo "$resp" | jq -r '.ok'), error: $(echo "$resp" | jq -r '.error // "none"')" >&2
-        done
+        blocks: ${{ steps.format.outputs.blocks }}
+        report-title: ${{ inputs.report_title }}
+        channel-id: ${{ inputs.slack_channel_id }}
+        channel-id-vault-key: ${{ inputs.slack_channel_id_vault_key }}
+        dry-run: ${{ inputs.dry_run }}
+        pin-report: ${{ inputs.pin_report }}
+        slack-vault-path: ${{ inputs.slack_vault_path }}
+        slack-bot-token-vault-key: ${{ inputs.slack_bot_token_vault_key }}
+        vault-url: ${{ secrets.VAULT_ADDR }}
+        vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+        vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
+        vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
 
   summary:
     name: Summary

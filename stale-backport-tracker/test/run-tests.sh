@@ -157,6 +157,28 @@ set -e
 check "recent reminder, label write fails: the run fails" "$repair_fail_rc" "1"
 contains "recent reminder, label write fails: counted as failed" "$repair_fail_out" "0 new, 0 re-notified, 1 skipped (recently notified), 1 failed"
 
+# --- notify (old reminder: it is deleted and recreated, and a failed delete must not duplicate it) ---
+: > "$log"
+set +e
+renew_out=$(STUB_COMMENT=old STUB_LOG="$log" bash "$scripts/notify-stale-backports.sh" <<< "$hub" 2>&1)
+renew_rc=$?
+set -e
+check "old reminder: the run succeeds" "$renew_rc" "0"
+check "old reminder: the old comment is deleted" "$(calls '^api -X DELETE repos/.*/issues/comments/9')" "1"
+check "old reminder: a new comment is posted" "$(calls '^pr comment')" "1"
+contains "old reminder: counted as re-notified" "$renew_out" "1 new, 1 re-notified, 0 skipped (recently notified), 0 failed"
+
+: > "$log"
+set +e
+delete_fail_out=$(STUB_COMMENT=old STUB_FAIL=delete STUB_LOG="$log" bash "$scripts/notify-stale-backports.sh" <<< "$hub" 2>&1)
+delete_fail_rc=$?
+set -e
+check "old reminder, delete fails: the run fails" "$delete_fail_rc" "1"
+contains "old reminder, delete fails: the failure is reported" "$delete_fail_out" "Failed to delete the previous reminder on PR #${bp}"
+check "old reminder, delete fails: the delete was attempted" "$(calls '^api -X DELETE')" "1"
+check "old reminder, delete fails: no duplicate comment is posted" "$(calls '^pr comment')" "0"
+contains "old reminder, delete fails: counted as failed" "$delete_fail_out" "0 new, 0 re-notified, 0 skipped (recently notified), 1 failed"
+
 if [[ "$failures" -gt 0 ]]; then
   echo "$failures check(s) failed"
   exit 1

@@ -6,6 +6,7 @@
 #   gh api users/<login>              -> {"name": "<login> Name"}
 #   gh api repos/<r>/issues/<n>/comments -> no earlier comments (fails with STUB_FAIL=list;
 #                                           STUB_COMMENT=recent|old returns an earlier reminder)
+#   gh api -X DELETE repos/<r>/issues/comments/<id> -> succeeds (fails with STUB_FAIL=delete)
 #   anything else                     -> no output
 set -euo pipefail
 
@@ -52,6 +53,11 @@ case "${args[0]:-} ${args[1]:-}" in
     jq -n --arg n "${args[1]#users/} Name" '{name: $n}' | apply
     ;;
   api*)
+    # Deleting a reminder (`gh api -X DELETE repos/<r>/issues/comments/<id>`) succeeds, unless STUB_FAIL=delete
+    if printf '%s\n' "${args[@]}" | grep -qx 'DELETE'; then
+      [[ "${STUB_FAIL:-}" != *delete* ]] || exit 1
+      exit 0
+    fi
     # Listing comments (`gh api --paginate repos/<r>/issues/<n>/comments`): no earlier comments,
     # unless the test asks the listing to fail: STUB_FAIL=list
     if printf '%s\n' "${args[@]}" | grep -q '^repos/.*/comments$'; then

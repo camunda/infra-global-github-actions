@@ -10,7 +10,7 @@ One implementation serves every repository that backports with the same mechanic
 | Path | What it is |
 |---|---|
 | [`.github/workflows/stale-backport-tracker.yml`](../.github/workflows/stale-backport-tracker.yml) | The reusable workflow callers use |
-| `collect`, `notify-github`, `format-slack` | Composite actions the workflow is built from |
+| `collect`, `notify-github`, `format-slack`, `notify-slack` | Composite actions the workflow is built from |
 | `scripts/` | The Bash behind the actions, shipped here so callers need no copy |
 
 ## Adding a repository
@@ -151,8 +151,8 @@ Use the same pattern in any other repository that has manual runs: the schedule 
 
 ## Notes
 
-- The workflow calls its composite actions by commit SHA, like every other reference in this repository, and Renovate keeps the pin current. Pin the workflow itself the same way: `@<sha>  # stale-backport-tracker-X.Y.Z`.
+- The workflow calls this repository's actions with GitHub's self-repository syntax (`uses: $/stale-backport-tracker/collect`), which resolves to this repository at the commit the caller pinned, with no ref to maintain. So a caller always runs the workflow and its actions from the same commit, including `generate-github-app-token-from-vault-secrets`, which runs at that commit rather than at its own release. Needs runner 2.336.0 or later (GitHub-hosted runners have it). Pin the workflow itself by commit SHA: `@<sha>  # stale-backport-tracker-X.Y.Z`.
 - A PR counts as a backport only if it is opened by one of `backport_authors`, targets a branch starting with `target_branch_prefix`, and has a `Backport of #N` line in its body. A backport author's other PRs, such as automated dependency bumps, are ignored.
 - A comment is renewed after two days (deleted and recreated, so the mention notifies again). Between two renewals the PR is skipped, except that a missing `stale-backport` label is added again.
-- **Releasing workflow changes.** release-please releases this package only for changes under `stale-backport-tracker/`. A change to `.github/workflows/stale-backport-tracker.yml` alone is not released, so callers do not get it. Include a change in this folder in the same commit (for an input change, the inputs table above). The `Workflow change is releasable` check on pull requests enforces it, except for Renovate's. A Renovate bump made only inside the workflow waits for the next release.
+- **Releasing workflow changes.** release-please releases this package only for changes under `stale-backport-tracker/`. A change to `.github/workflows/stale-backport-tracker.yml` alone is not released, so callers do not get it. Include a change in this folder in the same commit (for an input change, the inputs table above). The `Workflow change is releasable` check on pull requests enforces it. The workflow has no pinned `uses:` of its own: the third-party actions (`hashicorp/vault-action`, `slackapi/slack-github-action`) are in the `notify-slack` action, so their Renovate bumps change this folder and are released.
 - `observe-build-status`, which camunda/camunda ran inside its own copy, is not part of the shared workflow. A caller that wants it adds a job with `needs:` on the tracker job. The workflow exposes what that job needs, per job (`collect`, `notify_github`, `notify_slack`, `summary`): `<job>_job_id` (the check run ID, for `job_id`) and `<job>_result` (for `build_status`, `skipped` when the job did not run). Without `job_id`, `observe-build-status` records the result against the observer's own job.

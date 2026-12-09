@@ -313,6 +313,6 @@ echo "📊 Notifications: ${notified_count} new, ${updated_count} re-notified, $
 
 # A reminder that could not be written must not look like a success.
 if [[ "$failed_count" -gt 0 ]]; then
-  echo "::error::${failed_count} stale backport PR(s) could not be notified (comment or label failed)" >&2
+  echo "::error::${failed_count} stale backport PR(s) could not be notified (a comment, label or delete failed)" >&2
   exit 1
 fi
