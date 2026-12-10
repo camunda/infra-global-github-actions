@@ -1,0 +1,78 @@
+#!/bin/bash
+# Stand-in for the GitHub CLI in the stale-backport-tracker tests. Serves the fixtures in $FIXTURE_DIR.
+#   gh pr list --author <login> ...   -> $FIXTURE_DIR/prs-<login>.json (or []), limited to --base like the real CLI
+#   gh pr view <n> --json commits ... -> no commits
+#   gh pr view <n> --json title,...   -> $FIXTURE_DIR/original-pr.json
+#   gh api users/<login>              -> {"name": "<login> Name"}
+#   gh api repos/<r>/issues/<n>/comments -> no earlier comments (fails with STUB_FAIL=list;
+#                                           STUB_COMMENT=recent|old returns an earlier reminder)
+#   gh api -X DELETE repos/<r>/issues/comments/<id> -> succeeds (fails with STUB_FAIL=delete)
+#   anything else                     -> no output
+set -euo pipefail
+
+args=("$@")
+
+# Every call is appended to $STUB_LOG when it is set, so a test can check which writes happened.
+[[ -z "${STUB_LOG:-}" ]] || printf '%s\n' "${args[*]}" >> "$STUB_LOG"
+
+jq_expr=""
+author=""
+base=""
+for ((i = 0; i < ${#args[@]}; i++)); do
+  case "${args[$i]}" in
+    --jq | -q) jq_expr="${args[$((i + 1))]}" ;;
+    --author) author="${args[$((i + 1))]}" ;;
+    --base) base="${args[$((i + 1))]}" ;;
+  esac
+done
+
+apply() {
+  if [[ -n "$jq_expr" ]]; then jq -r "$jq_expr"; else cat; fi
+}
+
+case "${args[0]:-} ${args[1]:-}" in
+  "pr list")
+    file="$FIXTURE_DIR/prs-${author}.json"
+    if [[ -f "$file" ]]; then cat "$file"; else echo '[]'; fi | jq --arg base "$base" '[.[] | select($base == "" or .baseRefName == $base)]'
+    ;;
+  "pr comment" | "pr edit" | "label create")
+    # Writes succeed, unless the test asks one of them to fail: STUB_FAIL=comment|edit
+    case "${args[0]} ${args[1]}" in
+      "pr comment") [[ "${STUB_FAIL:-}" != *comment* ]] || exit 1 ;;
+      "pr edit") [[ "${STUB_FAIL:-}" != *edit* ]] || exit 1 ;;
+    esac
+    ;;
+  "pr view")
+    if printf '%s ' "${args[@]}" | grep -q -- '--json commits'; then
+      echo '{"commits": []}' | apply
+    else
+      apply < "$FIXTURE_DIR/original-pr.json"
+    fi
+    ;;
+  "api users/"*)
+    jq -n --arg n "${args[1]#users/} Name" '{name: $n}' | apply
+    ;;
+  api*)
+    # Deleting a reminder (`gh api -X DELETE repos/<r>/issues/comments/<id>`) succeeds, unless STUB_FAIL=delete
+    if printf '%s\n' "${args[@]}" | grep -qx 'DELETE'; then
+      [[ "${STUB_FAIL:-}" != *delete* ]] || exit 1
+      exit 0
+    fi
+    # Listing comments (`gh api --paginate repos/<r>/issues/<n>/comments`): no earlier comments,
+    # unless the test asks the listing to fail: STUB_FAIL=list
+    if printf '%s\n' "${args[@]}" | grep -q '^repos/.*/comments$'; then
+      [[ "${STUB_FAIL:-}" != *list* ]] || exit 1
+      # An earlier reminder by the bot, posted 1 hour or 3 days ago: STUB_COMMENT=recent|old
+      if [[ -n "${STUB_COMMENT:-}" ]]; then
+        when='1 hour ago'
+        [[ "$STUB_COMMENT" != old ]] || when='3 days ago'
+        created=$(date -u -d "$when" +%Y-%m-%dT%H:%M:%SZ)
+        jq -n --arg created "$created" '[{id: 9, created_at: $created, user: {type: "Bot"}, body: "<!-- stale-backport-bot -->"}]' | apply
+        exit 0
+      fi
+    fi
+    case "${args[1]}" in
+      users/*) jq -n --arg n "${args[1]#users/} Name" '{name: $n}' | apply ;;
+    esac
+    ;;
+esac

@@ -26,6 +26,7 @@
   "sanitize-branch-name": "1.0.1",
   "setup-gh-cli": "1.0.1",
   "setup-yarn-cache": "1.0.4",
+  "stale-backport-tracker": "0.0.0",
   "start-build-monitor": "1.0.2",
   "submit-aborted-gha-status": "1.1.1",
   "submit-build-status": "1.4.1",

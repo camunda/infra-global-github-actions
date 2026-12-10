@@ -47,6 +47,24 @@ Not covered: Teleport and Kubernetes events on failure, the GitHub environment d
 
 The `infra-actions-previews` Argo CD project and its token are defined in `camunda/infra-core`. The token lives in Vault at `secret/products/infra/ci/infra-actions-previews` (key `ARGOCD_TOKEN`).
 
+### Stale backport tracker (`stale-backport-tracker`)
+
+Test: [`.github/workflows/test-stale-backport-tracker.yml`](.github/workflows/test-stale-backport-tracker.yml), offline, against a stub `gh` (`stale-backport-tracker/test/bin/gh`) that serves generated fixtures. The `scripts` job runs `stale-backport-tracker/test/run-tests.sh` over the collect, format and notify scripts. The `actions` job runs the composite actions through the stub and asserts their outputs; `notify-slack` runs only in dry run, against an unreachable Vault and an empty Slack token.
+
+| Usage path | Consumers | Covered by |
+|---|---|---|
+| `collect`: `stable/` and `self-managed/` prefixes, exact `target-branch`, threshold, backport authors, grouping and enrichment | camunda, camunda-hub | `run-tests.sh` "collect" checks, job `actions` |
+| `format-slack`: default and custom title, cc footer, clean report | same | `run-tests.sh` "format" checks, job `actions` |
+| `notify-github`: dry run (comment body, mentions), real writes, a failed comment or label fails the run | same | `run-tests.sh` "notify" checks, job `actions` |
+| `collect`: a PR by the backport author without a `Backport of #N` line is ignored | camunda-hub | `run-tests.sh` "collect" checks |
+| `collect`: camunda-hub's backport author (`camunda-hub-helper`) is found only through `backport_authors` | camunda-hub | `run-tests.sh` "collect" checks |
+| `notify-slack`: dry run tolerates a Vault failure, posts nothing and writes the summary | same | job `actions` |
+| A change to the reusable workflow is released: it must come with a change under `stale-backport-tracker/` | camunda, camunda-hub | job `release-guard` |
+
+Not covered, and an accepted risk pending sign-off by the maintainers:
+
+- The reusable workflow `.github/workflows/stale-backport-tracker.yml`: Vault and GitHub App token steps, the Slack find, update, pin and unpin calls, and the real `gh` and Slack API behaviour (the `base:` search qualifier was checked against camunda/camunda and camunda-hub and matches both `stable/` and `self-managed/`; the post-filter stays as a safeguard). The Renovate bumps of `hashicorp/vault-action` and `slackapi/slack-github-action` are not automerged, because nothing here runs them against real Vault and Slack. Its `$/` references resolve only when a caller calls the workflow, not on this repository's pull requests (checked once from camunda/camunda, run 48300984775). It is verified by a `dry_run: true` run from each caller, which prints the Slack blocks to the job summary and writes nothing.
+- The real Slack API.
 ### Self-pinned actions (`camunda/infra-global-github-actions/*`)
 
 This repository's own workflows pin its actions as `@<sha> # <family>-X.Y.Z`; Renovate bumps them via `renovate-action-versions.json5`.
@@ -54,11 +72,13 @@ This repository's own workflows pin its actions as `@<sha> # <family>-X.Y.Z`; Re
 | Pinned family | Used in | Runs on the bump PR | Automerge |
 |---|---|---|---|
 | `configure-maintenance-pull-request` | `maintenance.yml` | yes (`pull_request: opened, labeled, synchronize`); label, project and reviewer are applied on `opened` only | major, minor, patch |
-| `generate-github-app-token-from-vault-secrets` | `maintenance.yml`, `add-to-monorepo-os.yml` | yes, on every push via `maintenance.yml` (Vault JWT login and token mint) | major, minor, patch |
+| `generate-github-app-token-from-vault-secrets` | `maintenance.yml`, `add-to-monorepo-os.yml`, `stale-backport-tracker.yml` | yes, on every push via `maintenance.yml` (Vault JWT login and token mint, access to this repository only) | manual |
 | `pull-request` (`validate-title`, `release`, `automerge`) | `validate-title.yml`, `release.yml`, `automerge.yml` | only `validate-title`; `release` runs on push to `main`, `automerge` on a weekly cron | manual |
 | `add-to-monorepo-os` | `add-to-monorepo-os.yml` | no (pilot users only; unit tests cover HEAD, not the pin) | manual |
 
 `maintenance.yml` asserts the outcome: on every run the generated token reads this repository, and on `opened` and `synchronize` runs of Renovate PRs the `dependency-upgrade` label is set (and the `infra-maintenance-dri` team requested on `opened`).
+
+Automerge for `generate-github-app-token-from-vault-secrets` needs a PR-time test of the usages `maintenance.yml` does not cover first: a list of several `repositories` and an `owner` other than this repository (both used by `stale-backport-tracker.yml`).
 
 Automerge for `pull-request` and `add-to-monorepo-os` needs a PR-time test of the pinned action first:
 
