@@ -79,6 +79,35 @@ contains "clean report, default title" "$clean" "No stale backport PRs"
 clean_custom=$(REPORT_TITLE="Stale Hub Backports" bash "$scripts/format-slack-report.sh" <<< '[]')
 contains "clean report keeps a custom title findable" "$clean_custom" "Stale Hub Backports"
 
+# Slack rejects a message with more than 50 blocks. A cut report is the content (at most 46 blocks), the
+# truncation notice and the 3 footer blocks, so it must never exceed 50. A limit of 47 would give 51.
+# groups <n>: n original PRs of camunda/test, each with one stale backport PR.
+groups() {
+  jq -n --argjson n "$1" '[range(0; $n) | {
+    original_pr_number: (1000 + .), repository: "camunda/test", original_pr_title: "Original \(.)",
+    original_pr_url: "https://github.com/camunda/test/pull/\(1000 + .)", original_pr_author: "bob",
+    original_pr_assignees: [], original_pr_approvers: [], original_pr_author_name: null, original_pr_approver_names: [],
+    backport_prs: [{backport_pr_number: (2000 + .), backport_pr_url: "https://github.com/camunda/test/pull/\(2000 + .)",
+      backport_pr_title: "Backport \(.)", target_branch: "stable/8.8", is_draft: false, has_conflict: false,
+      age_hours: 72, age_days: 3, assignees: ["alice"], assignee_names: [{username: "alice", name: null}],
+      repository: "camunda/test"}]}]'
+}
+footer_text() { jq -r '.blocks[-1].elements[0].text'; }
+
+# 20 groups fit: nothing is cut.
+fits=$(bash "$scripts/format-slack-report.sh" <<< "$(groups 20)")
+check "a report that fits has no truncation notice" "$(grep -c 'Report truncated' <<< "$fits")" "0"
+check "a report that fits is below 50 blocks" "$([[ "$(jq '.blocks | length' <<< "$fits")" -le 50 ]] && echo yes)" "yes"
+
+# 21 groups: with group dividers the content is 47 blocks, one above the limit. 60 groups: no dividers.
+for n in 21 60; do
+  cut=$(bash "$scripts/format-slack-report.sh" <<< "$(groups "$n")")
+  check "$n groups: exactly 50 blocks, the Slack maximum" "$(jq '.blocks | length' <<< "$cut")" "50"
+  check "$n groups: the truncation notice is present once" "$(grep -c 'Report truncated' <<< "$cut")" "1"
+  contains "$n groups: the footer is kept" "$(footer_text <<< "$cut")" "Stale backport tracker"
+  check "$n groups: the notice follows the 46 kept content blocks" "$(jq -r '.blocks[46].text.text | contains("Report truncated")' <<< "$cut")" "true"
+done
+
 # --- notify (dry run: no GitHub writes, and the stub cannot write anyway) ---
 notify=$(DRY_RUN=true bash "$scripts/notify-stale-backports.sh" <<< "$hub" 2>&1)
 contains "dry run would comment on the backport PR" "$notify" "Would comment on PR #102"
