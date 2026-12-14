@@ -179,9 +179,9 @@ while IFS= read -r repo_name; do
       # Header with original PR — author mention inline for non-bot PRs
       "*Original PR:* " +
       (if .original_pr_url != "" then
-        ":pull-request-merged: <\(.original_pr_url)|#\(.original_pr_number // "?")> \(.original_pr_title // "Unknown" | if length > 60 then .[:57] + "..." else . end)"
+        ":pull-request-merged: <\(.original_pr_url)|#\(.original_pr_number // "?")> \(.original_pr_title // "Unknown" | (if length > 60 then .[:57] + "..." else . end) | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;"))"
       else
-        ":pull-request-merged: #\(.original_pr_number // "?") — \(.original_pr_title // "Unknown" | if length > 60 then .[:57] + "..." else . end)"
+        ":pull-request-merged: #\(.original_pr_number // "?") — \(.original_pr_title // "Unknown" | (if length > 60 then .[:57] + "..." else . end) | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;"))"
       end) + (if $bot_info != "" then "  · \($bot_info)"
       else
         (slack_id_for(.original_pr_author // ""; .original_pr_author_name // null)) as $sid |
