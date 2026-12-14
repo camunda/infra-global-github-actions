@@ -259,14 +259,14 @@ runs:
 
   # Only after the replacement is posted and pinned, so a failed post or pin never leaves the channel without a report.
   - name: Unpin the previous Slack report
-    if: inputs.dry-run != 'true' && steps.pin-new.outputs.ts != ''
+    if: inputs.dry-run != 'true' && inputs.pin-report == 'true' && (steps.pin-new.outputs.ts != '' || steps.find-message.outputs.found == 'true')
     continue-on-error: true  # a leftover old pin is harmless; the next run removes it
     shell: bash
     env:
       SLACK_BOT_TOKEN: ${{ steps.secrets.outputs.SLACK_BOT_TOKEN }}
       SLACK_CHANNEL: ${{ steps.channel.outputs.id }}
       REPORT_TITLE: ${{ inputs.report-title }}
-      NEW_TS: ${{ steps.pin-new.outputs.ts }}
+      NEW_TS: ${{ steps.pin-new.outputs.ts || steps.find-message.outputs.message_ts }}
     run: |
       pinned=$(curl -s \
         -H "Authorization: Bearer ${SLACK_BOT_TOKEN}" \
@@ -275,6 +275,12 @@ runs:
       echo "pins.list ok: $pins_ok, error: $(echo "$pinned" | jq -r '.error // "none"')" >&2
       if [[ "$pins_ok" != "true" ]]; then
         echo "pins.list failed — skipping unpin" >&2
+        exit 0
+      fi
+      if ! jq -e --arg ts "$NEW_TS" \
+        '[(.items // [])[] | select(.type == "message" and .message.ts == $ts)] | length > 0' \
+        <<< "$pinned" >/dev/null; then
+        echo "Current report is not pinned — keeping earlier reports" >&2
         exit 0
       fi
       echo "$pinned" | jq -r --arg title "$REPORT_TITLE" --arg new "$NEW_TS" '
