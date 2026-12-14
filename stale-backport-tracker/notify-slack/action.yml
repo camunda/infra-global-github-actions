@@ -103,7 +103,7 @@ runs:
   - name: Find existing Slack message to update
     id: find-message
     # Read-only (conversations.history, pins.list), so it also runs in a dry run.
-    continue-on-error: true
+    continue-on-error: ${{ inputs.dry-run == 'true' }}
     shell: bash
     env:
       SLACK_BOT_TOKEN: ${{ steps.secrets.outputs.SLACK_BOT_TOKEN }}
@@ -122,6 +122,10 @@ runs:
       echo "Messages count: $(echo "$response" | jq '[(.messages // [])] | length')" >&2
       echo "api_ok=$(echo "$response" | jq -r '.ok // "false"')" >> "$GITHUB_OUTPUT"
       echo "api_error=$(echo "$response" | jq -r '.error // "none"')" >> "$GITHUB_OUTPUT"
+      if ! jq -e '.ok == true' <<< "$response" >/dev/null; then
+        echo "::error::Could not read Slack history; report was not delivered" >&2
+        exit 1
+      fi
 
       # Find the most recent message from this bot containing the report title
       message_ts=$(echo "$response" | jq -r --arg title "$REPORT_TITLE" '
