@@ -221,7 +221,7 @@ runs:
 
   - name: Post new Slack message
     id: post-message
-    if: inputs.dry-run != 'true' && steps.find-message.outputs.found != 'true'
+    if: inputs.dry-run != 'true' && steps.find-message.outputs.api_ok == 'true' && steps.find-message.outputs.found == 'false'
     uses: slackapi/slack-github-action@0d95c9a7becc1e6e297d76df9bc735c44f4cbcbc  # v3.0.5
     continue-on-error: true
     with:
