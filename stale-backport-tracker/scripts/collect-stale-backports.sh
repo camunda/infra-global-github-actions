@@ -181,7 +181,7 @@ for repo in "${REPO_LIST[@]}"; do
       orig_data=$(gh pr view "$orig_num" \
         --repo "$repo" \
         --json title,url,author,assignees,reviews \
-        --jq '{title: .title, url: .url, author: .author.login, assignees: [.assignees[].login], approvers: ([.reviews[] | select(.state == "APPROVED") | .author.login | select(test("^(app/|backport-action)") | not)] | unique)}' 2>/dev/null \
+        --jq '{title: .title, url: .url, author: (.author.login // "unknown"), assignees: [.assignees[].login], approvers: ([.reviews[] | select(.state == "APPROVED") | .author.login | select(test("^(app/|backport-action)") | not)] | unique)}' 2>/dev/null \
         || echo '{"title": "Unknown", "url": "", "author": "unknown", "assignees": [], "approvers": []}')
 
       echo "$group" | jq -c \
