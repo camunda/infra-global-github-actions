@@ -59,3 +59,34 @@ jq -n --arg old "$old" '
 
 jq -n '{title: "Original fix", url: "https://github.com/camunda/test/pull/1", author: {login: "bob"}, assignees: [], reviews: []}' \
   > "$dir/original-pr.json"
+
+# Two more repositories for the multi-repository tests, each in its own directory (see test/bin/gh).
+# Both have an original PR #500 (a different PR in each), and a backport PR #301 (a different PR in each):
+#   camunda/alpha  #301 stable/8.8, #302 stable/8.7  -> two backports of the same original PR #500, by bob
+#   camunda/beta   #301 stable/8.8                   -> one backport of the original PR #500, by dave
+for repo in alpha beta; do
+  mkdir -p "$dir/camunda_$repo"
+  jq -n --arg old "$old" --arg repo "$repo" '
+    def pr($n; $base): {
+      number: $n,
+      title: "[Backport \($base)] Fix \($n)",
+      url: "https://github.com/camunda/\($repo)/pull/\($n)",
+      body: "Backport of #500",
+      createdAt: $old,
+      isDraft: false,
+      baseRefName: $base,
+      author: {login: "backport-action"},
+      assignees: [{login: (if $repo == "alpha" then "alice" else "carol" end)}],
+      labels: [],
+      mergeable: "MERGEABLE"
+    };
+    if $repo == "alpha" then [pr(301; "stable/8.8"), pr(302; "stable/8.7")] else [pr(301; "stable/8.8")] end
+  ' > "$dir/camunda_$repo/prs-backport-action.json"
+done
+jq -n '{title: "Alpha original", url: "https://github.com/camunda/alpha/pull/500", author: {login: "bob"}, assignees: [], reviews: []}' \
+  > "$dir/camunda_alpha/original-pr-500.json"
+jq -n '{title: "Beta original", url: "https://github.com/camunda/beta/pull/500", author: {login: "dave"}, assignees: [], reviews: []}' \
+  > "$dir/camunda_beta/original-pr-500.json"
+
+# camunda/gamma has a fixture directory but no backport PRs, so it is a repository that was scanned and is clean.
+mkdir -p "$dir/camunda_gamma"

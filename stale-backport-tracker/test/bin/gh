@@ -3,6 +3,8 @@
 #   gh pr list --author <login> ...   -> $FIXTURE_DIR/prs-<login>.json (or []), limited to --base like the real CLI
 #   gh pr view <n> --json commits ... -> no commits
 #   gh pr view <n> --json title,...   -> $FIXTURE_DIR/original-pr.json
+#   with --repo <o/r> and a directory $FIXTURE_DIR/<o>_<r>/, both of the above are read from there
+#   (prs-<login>.json, original-pr-<n>.json); other repositories are served from $FIXTURE_DIR itself
 #   gh api users/<login>              -> {"name": "<login> Name"}
 #   gh api repos/<r>/issues/<n>/comments -> no earlier comments (fails with STUB_FAIL=list;
 #                                           STUB_COMMENT=recent|old returns an earlier reminder)
@@ -18,13 +20,20 @@ args=("$@")
 jq_expr=""
 author=""
 base=""
+repo=""
 for ((i = 0; i < ${#args[@]}; i++)); do
   case "${args[$i]}" in
     --jq | -q) jq_expr="${args[$((i + 1))]}" ;;
     --author) author="${args[$((i + 1))]}" ;;
     --base) base="${args[$((i + 1))]}" ;;
+    --repo) repo="${args[$((i + 1))]}" ;;
   esac
 done
+
+# A repository with its own fixtures has a directory named after it ("camunda/alpha" -> camunda_alpha).
+# Every other repository is served from the top level of $FIXTURE_DIR.
+repo_dir="$FIXTURE_DIR/${repo//\//_}"
+[[ -n "$repo" && -d "$repo_dir" ]] || repo_dir="$FIXTURE_DIR"
 
 apply() {
   if [[ -n "$jq_expr" ]]; then jq -r "$jq_expr"; else cat; fi
@@ -32,7 +41,7 @@ apply() {
 
 case "${args[0]:-} ${args[1]:-}" in
   "pr list")
-    file="$FIXTURE_DIR/prs-${author}.json"
+    file="$repo_dir/prs-${author}.json"
     if [[ -f "$file" ]]; then cat "$file"; else echo '[]'; fi | jq --arg base "$base" '[.[] | select($base == "" or .baseRefName == $base)]'
     ;;
   "pr comment" | "pr edit" | "label create")
@@ -46,7 +55,10 @@ case "${args[0]:-} ${args[1]:-}" in
     if printf '%s ' "${args[@]}" | grep -q -- '--json commits'; then
       echo '{"commits": []}' | apply
     else
-      apply < "$FIXTURE_DIR/original-pr.json"
+      # A repository directory may hold the original PR per number (original-pr-<n>.json)
+      original="$repo_dir/original-pr-${args[2]}.json"
+      [[ -f "$original" ]] || original="$FIXTURE_DIR/original-pr.json"
+      apply < "$original"
     fi
     ;;
   "api users/"*)

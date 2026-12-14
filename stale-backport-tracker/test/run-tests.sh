@@ -208,6 +208,66 @@ check "old reminder, delete fails: the delete was attempted" "$(calls '^api -X D
 check "old reminder, delete fails: no duplicate comment is posted" "$(calls '^pr comment')" "0"
 contains "old reminder, delete fails: counted as failed" "$delete_fail_out" "0 new, 0 re-notified, 0 skipped (recently notified), 1 failed"
 
+# --- several repositories --------------------------------------------------------
+# camunda/alpha has two backports (#301, #302) of its original PR #500. camunda/beta has one backport (#301)
+# of ITS original PR #500. The numbers repeat across the repositories, so only the repository tells them apart.
+multi=$(REPOSITORIES="camunda/alpha,camunda/beta" bash "$scripts/collect-stale-backports.sh" 2>/dev/null)
+group_of() { jq -c --arg r "$1" '[.[] | select(.repository == $r)]' <<< "$multi"; }
+check "several repositories: one group each, not merged by the equal original number" "$(jq 'length' <<< "$multi")" "2"
+check "alpha: one group with both backports of #500" "$(group_of camunda/alpha | jq -r '[.[].backport_prs[].backport_pr_number] | sort | join(",")')" "301,302"
+check "alpha: the group is its own original PR" "$(group_of camunda/alpha | jq -r '.[0].original_pr_title')" "Alpha original"
+check "beta: one group with its single backport" "$(group_of camunda/beta | jq -r '[.[].backport_prs[].backport_pr_number] | join(",")')" "301"
+check "beta: the group is its own original PR" "$(group_of camunda/beta | jq -r '.[0].original_pr_title')" "Beta original"
+check "beta: its original PR author is not alpha's" "$(group_of camunda/beta | jq -r '.[0].original_pr_author')" "dave"
+check "every backport carries its own repository" \
+  "$(jq -r '[.[] | .repository as $r | .backport_prs[] | select(.repository != $r)] | length' <<< "$multi")" "0"
+check "the backport with the repeated number #301 keeps its own url per repository" \
+  "$(jq -r '[.[].backport_prs[] | select(.backport_pr_number == 301) | .backport_pr_url] | sort | join(",")' <<< "$multi")" \
+  "https://github.com/camunda/alpha/pull/301,https://github.com/camunda/beta/pull/301"
+
+# A repository without stale PRs is still listed in the report, so it is clear it was scanned.
+only_alpha=$(REPOSITORIES="camunda/alpha,camunda/gamma" bash "$scripts/collect-stale-backports.sh" 2>/dev/null)
+check "a repository without backports adds no group" "$(jq -r '[.[].repository] | unique | join(",")' <<< "$only_alpha")" "camunda/alpha"
+
+# Notifications are written to the repository of each group.
+: > "$log"
+multi_out=$(STUB_LOG="$log" bash "$scripts/notify-stale-backports.sh" <<< "$multi" 2>&1)
+contains "notify: both repositories are visited" "$multi_out" "Repository: camunda/alpha"
+contains "notify: both repositories are visited (beta)" "$multi_out" "Repository: camunda/beta"
+contains "notify: all three backports are notified" "$multi_out" "3 new, 0 re-notified, 0 skipped (recently notified), 0 failed"
+check "notify: #301 is commented on in alpha and in beta" "$(calls '^pr comment 301 ')" "2"
+check "notify: #302 is commented on once" "$(calls '^pr comment 302 ')" "1"
+check "notify: the label is created once per repository" "$(calls '^label create stale-backport --repo camunda/alpha')$(calls '^label create stale-backport --repo camunda/beta')" "11"
+check "notify: alpha #301 is labelled in alpha" "$(calls '^pr edit 301 --add-label stale-backport --repo camunda/alpha$')" "1"
+check "notify: beta #301 is labelled in beta" "$(calls '^pr edit 301 --add-label stale-backport --repo camunda/beta$')" "1"
+check "notify: alpha #302 is labelled in alpha" "$(calls '^pr edit 302 --add-label stale-backport --repo camunda/alpha$')" "1"
+check "notify: #302 is never touched in beta" "$(calls '^pr edit 302 .*camunda/beta')" "0"
+check "notify: earlier comments are read in the repository of the PR" \
+  "$(calls 'repos/camunda/alpha/issues/301/comments')$(calls 'repos/camunda/beta/issues/301/comments')$(calls 'repos/camunda/beta/issues/302/comments')" "110"
+
+# The report has a section per repository, each with its own groups.
+multi_report=$(REPOSITORIES="camunda/alpha,camunda/beta" bash "$scripts/format-slack-report.sh" <<< "$multi")
+contains "report: the summary counts 3 PRs, 2 original PRs and 2 repositories" "$multi_report" "Found *3* stale backport PR(s) across *2* original PR(s) in *2* repo(s)"
+block_at() { jq -r --arg t "$1" '[.blocks | to_entries[] | select((.value.text.text // "") | contains($t)) | .key] | first // -1' <<< "$multi_report"; }
+alpha_head=$(block_at "📦 *camunda/alpha*")
+alpha_group=$(block_at "Alpha original")
+beta_head=$(block_at "📦 *camunda/beta*")
+beta_group=$(block_at "Beta original")
+check "report: both repository sections and both groups exist" "$([[ $alpha_head -ge 0 && $alpha_group -ge 0 && $beta_head -ge 0 && $beta_group -ge 0 ]] && echo yes)" "yes"
+check "report: each group sits under its own repository header" \
+  "$([[ $alpha_head -lt $alpha_group && $alpha_group -lt $beta_head && $beta_head -lt $beta_group ]] && echo yes)" "yes"
+contains "report: alpha's group links to alpha's backports" "$(jq -r --argjson i "$alpha_group" '.blocks[$i].text.text' <<< "$multi_report")" "camunda/alpha/pull/302"
+if [[ "$(jq -r --argjson i "$alpha_group" '.blocks[$i].text.text' <<< "$multi_report")" == *"camunda/beta"* ]]; then
+  echo "FAIL - report: alpha's group mentions beta"
+  failures=$((failures + 1))
+else
+  echo "ok   - report: alpha's group does not mention beta"
+fi
+
+# A repository that was scanned but has no stale PRs keeps its (clean) section.
+clean_repo=$(REPOSITORIES="camunda/alpha,camunda/gamma" bash "$scripts/format-slack-report.sh" <<< "$only_alpha")
+contains "report: a clean repository is still listed" "$clean_repo" "📦 *camunda/gamma*"
+
 if [[ "$failures" -gt 0 ]]; then
   echo "$failures check(s) failed"
   exit 1
