@@ -187,16 +187,15 @@ jobs:
 
     - name: Generate GitHub token
       id: github-token
-      uses: $/generate-github-app-token-from-vault-secrets
+      uses: $/stale-backport-tracker/github-app-token
       with:
         github-app-id-vault-key: ${{ inputs.github_app_id_vault_key }}
         github-app-id-vault-path: ${{ inputs.github_app_vault_path }}
         github-app-private-key-vault-key: ${{ inputs.github_app_private_key_vault_key }}
         github-app-private-key-vault-path: ${{ inputs.github_app_vault_path }}
-        vault-auth-method: jwt
-        vault-auth-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
-        vault-auth-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
-        vault-auth-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+        vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+        vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
+        vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
         vault-url: ${{ secrets.VAULT_ADDR }}
         repositories: ${{ steps.names.outputs.names }}
 
@@ -260,16 +259,15 @@ jobs:
 
     - name: Generate GitHub token
       id: github-token
-      uses: $/generate-github-app-token-from-vault-secrets
+      uses: $/stale-backport-tracker/github-app-token
       with:
         github-app-id-vault-key: ${{ inputs.github_app_id_vault_key }}
         github-app-id-vault-path: ${{ inputs.github_app_vault_path }}
         github-app-private-key-vault-key: ${{ inputs.github_app_private_key_vault_key }}
         github-app-private-key-vault-path: ${{ inputs.github_app_vault_path }}
-        vault-auth-method: jwt
-        vault-auth-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
-        vault-auth-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
-        vault-auth-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+        vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+        vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
+        vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
         vault-url: ${{ secrets.VAULT_ADDR }}
         repositories: ${{ steps.names.outputs.names }}
 
@@ -305,16 +303,15 @@ jobs:
       id: github-token
       # Only for the user map. Without a token the download below is skipped and the report falls back to plain names.
       continue-on-error: true
-      uses: $/generate-github-app-token-from-vault-secrets
+      uses: $/stale-backport-tracker/github-app-token
       with:
         github-app-id-vault-key: ${{ inputs.user_map_app_id_vault_key }}
         github-app-id-vault-path: ${{ inputs.user_map_vault_path }}
         github-app-private-key-vault-key: ${{ inputs.user_map_app_private_key_vault_key }}
         github-app-private-key-vault-path: ${{ inputs.user_map_vault_path }}
-        vault-auth-method: jwt
-        vault-auth-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
-        vault-auth-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
-        vault-auth-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+        vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+        vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
+        vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
         vault-url: ${{ secrets.VAULT_ADDR }}
         owner: ${{ steps.user-map-repo.outputs.owner }}
         repositories: ${{ steps.user-map-repo.outputs.name }}

@@ -163,7 +163,7 @@
     // on every PR, the bump PR included. See TESTING.md#self-pinned-actions
     // pull-request (release.yml, automerge.yml), add-to-monorepo-os and
     // generate-github-app-token-from-vault-secrets are not covered well enough and stay manual:
-    // the last one is also used by stale-backport-tracker.yml with several repositories and another
+    // the last one is also used by stale-backport-tracker/github-app-token with several repositories and another
     // owner, which no test here exercises (it only checks access to this repository).
     {
       matchUpdateTypes: ["major", "minor", "patch"],
