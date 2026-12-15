@@ -242,7 +242,7 @@ file_wins=$(SLACK_USER_MAP_FILE="$work/map-file.json" SLACK_USER_MAP='{"bob":"U6
 contains "the map file takes precedence over the map" "$file_wins" '<@U555>'
 unresolved=$(SLACK_USER_MAP='{"someone":"U9"}' bash "$scripts/format-slack-report.sh" <<< "$bob")
 contains "an author without a Slack ID is named, not mentioned" "$unresolved" '@Bob Builder'
-contains "the users that could not be resolved are listed" "$unresolved" 'Could not resolve GitHub → Slack for:  `bob`'
+contains "the users that could not be resolved are listed" "$unresolved" "Could not resolve GitHub → Slack for:  \`bob\`"
 resolved=$(SLACK_USER_MAP='{"bob":"U111"}' bash "$scripts/format-slack-report.sh" <<< "$bob")
 check "no warning when everyone is resolved" "$(grep -c 'Could not resolve' <<< "$resolved" || true)" "0"
 fallback_only=$(SLACK_USER_MAP_FALLBACK=true bash "$scripts/format-slack-report.sh" <<< "$bob")
@@ -255,7 +255,7 @@ contains "a bot's PR shows the bot and its approver mentioned" "$bot_report" '�
 # The workflow updates today's report in place and unpins the earlier ones, so it must find exactly its own.
 # The messages are the real output of format-slack-report.sh.
 msg() { jq -c --arg bot "$2" --arg ts "$3" '{bot_id: (if $bot == "" then null else $bot end), ts: $ts, blocks: .blocks}' <<< "$1"; }
-pick() { REPORT_TITLE="$1" BOT_ID="${2:-}" bash "$scripts/select-slack-report.sh" | paste -sd, -; }
+pick() { REPORT_TITLE="$1" BOT_ID="${2:-}" bash "$scripts/select-slack-report.sh" | tr -d '\r' | paste -sd, -; }
 prefix_title=$(REPORT_TITLE="Stale Backport PRs Hub" bash "$scripts/format-slack-report.sh" <<< "$hub")
 other_text=$(jq -n '{blocks: [{type: "section", text: {type: "mrkdwn", text: "Why is the Stale Backport PRs report empty?"}}]}')
 msgs=$({
