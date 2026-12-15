@@ -93,7 +93,7 @@ on:
       user_map_vault_path:
         description: Vault path of the GitHub App that can download that artifact. Separate from `github_app_vault_path`, so a caller can use its own app for the PRs and keep the shared user map.
         required: false
-        default: 'secret/data/products/camunda/ci/camunda'
+        default: 'secret/data/products/camunda/ci/monorepo-devops-automation'
         type: string
       user_map_app_id_vault_key:
         description: Vault key (under `user_map_vault_path`) of the ID of the GitHub App that can download that artifact.
@@ -162,9 +162,10 @@ defaults:
 permissions: {}
 
 jobs:
-  # Collecting stays in its own job, without Vault secrets registered other than the GitHub token:
-  # GitHub drops a job output that contains the value of any masked secret, and the Vault URL
-  # shares substrings with every PR URL in `stale_data`.
+  # Collecting stays in its own job, so that `stale_data` is produced apart from the Slack and user map secrets,
+  # which are read in later jobs. GitHub drops a job output that contains the value of any masked secret, and the
+  # Vault URL shares substrings with every PR URL in `stale_data`. This job still logs in to Vault, but only for the
+  # GitHub App token.
   collect:
     name: Collect stale PRs
     runs-on: ubuntu-slim

@@ -112,6 +112,9 @@ done
 notify=$(DRY_RUN=true bash "$scripts/notify-stale-backports.sh" <<< "$hub" 2>&1)
 contains "dry run would comment on the backport PR" "$notify" "Would comment on PR #102"
 contains "dry run mentions the assignee" "$notify" "@alice"
+# The original PR's title goes into the comment: "@org/team" there would notify the team.
+at_title=$(DRY_RUN=true bash "$scripts/notify-stale-backports.sh" <<< "$(jq '.[0].original_pr_title = "Fix @camunda/hub"' <<< "$hub")" 2>&1)
+contains "an @ in the original PR's title does not mention anyone" "$at_title" "Fix @&#8203;camunda/hub"
 
 # --- notify (real writes against the stub) -----------------------------------
 set +e
@@ -207,6 +210,65 @@ contains "old reminder, delete fails: the failure is reported" "$delete_fail_out
 check "old reminder, delete fails: the delete was attempted" "$(calls '^api -X DELETE')" "1"
 check "old reminder, delete fails: no duplicate comment is posted" "$(calls '^pr comment')" "0"
 contains "old reminder, delete fails: counted as failed" "$delete_fail_out" "0 new, 0 re-notified, 0 skipped (recently notified), 1 failed"
+
+# --- Slack markup in titles and names ------------------------------------------------
+# PR titles and names are written by contributors. `<!channel>` would ping the channel, `<url|text>` is a link.
+evil_title='Fix <!channel> & <https://evil.example|click>'
+evil=$(groups 1 | jq --arg t "$evil_title" '.[0].original_pr_title = $t | .[0].original_pr_author_name = "Eve <!here>"')
+evil_report=$(bash "$scripts/format-slack-report.sh" <<< "$evil")
+check "a title cannot ping the channel" "$(grep -c '<!channel>' <<< "$evil_report" || true)" "0"
+check "a name cannot ping the channel" "$(grep -c '<!here>' <<< "$evil_report" || true)" "0"
+check "a title cannot make a link" "$(grep -c '<https://evil' <<< "$evil_report" || true)" "0"
+contains "the title is escaped, & first" "$evil_report" 'Fix &lt;!channel&gt; &amp; &lt;https://evil.example|click&gt;'
+contains "the name is escaped" "$evil_report" 'Eve &lt;!here&gt;'
+# A title cut at 60 characters is escaped after the cut, so no escape sequence is cut in half.
+cut_title="$(printf 'a%.0s' $(seq 1 56))<<<<<"
+cut_report=$(bash "$scripts/format-slack-report.sh" <<< "$(groups 1 | jq --arg t "$cut_title" '.[0].original_pr_title = $t')")
+contains "a long title is cut, then escaped" "$cut_report" 'aaaa&lt;...'
+
+# --- Slack user map ----------------------------------------------------------------
+# The author of groups is bob, "Bob Builder" is his real name.
+bob=$(groups 1 | jq '.[0].original_pr_author_name = "Bob Builder"')
+simple=$(SLACK_USER_MAP='{"bob":"U111"}' bash "$scripts/format-slack-report.sh" <<< "$bob")
+contains "simple map: the author is mentioned" "$simple" '<@U111>'
+rich=$(SLACK_USER_MAP='{"bob":{"slack_id":"U222","avatar_url":"https://example.com/a.png"}}' bash "$scripts/format-slack-report.sh" <<< "$bob")
+contains "rich map: the author is mentioned" "$rich" '<@U222>'
+by_name=$(SLACK_USER_MAP='{"Bob Builder":"U333"}' bash "$scripts/format-slack-report.sh" <<< "$bob")
+contains "a map keyed by real name still works" "$by_name" '<@U333>'
+login_first=$(SLACK_USER_MAP='{"bob":"U111","Bob Builder":"U333"}' bash "$scripts/format-slack-report.sh" <<< "$bob")
+contains "the login wins over the real name" "$login_first" '<@U111>'
+printf '%s' '{"bob":"U555"}' > "$work/map-file.json"
+file_wins=$(SLACK_USER_MAP_FILE="$work/map-file.json" SLACK_USER_MAP='{"bob":"U666"}' bash "$scripts/format-slack-report.sh" <<< "$bob")
+contains "the map file takes precedence over the map" "$file_wins" '<@U555>'
+unresolved=$(SLACK_USER_MAP='{"someone":"U9"}' bash "$scripts/format-slack-report.sh" <<< "$bob")
+contains "an author without a Slack ID is named, not mentioned" "$unresolved" '@Bob Builder'
+contains "the users that could not be resolved are listed" "$unresolved" 'Could not resolve GitHub → Slack for:  `bob`'
+resolved=$(SLACK_USER_MAP='{"bob":"U111"}' bash "$scripts/format-slack-report.sh" <<< "$bob")
+check "no warning when everyone is resolved" "$(grep -c 'Could not resolve' <<< "$resolved" || true)" "0"
+fallback_only=$(SLACK_USER_MAP_FALLBACK=true bash "$scripts/format-slack-report.sh" <<< "$bob")
+check "no list of unresolved users when the map is not available" "$(grep -c 'Could not resolve' <<< "$fallback_only" || true)" "0"
+bot_origin=$(groups 1 | jq '.[0].original_pr_author = "app/dependabot" | .[0].original_pr_approver_names = [{username: "carol", name: "Carol"}]')
+bot_report=$(SLACK_USER_MAP='{"carol":"U444"}' bash "$scripts/format-slack-report.sh" <<< "$bot_origin")
+contains "a bot's PR shows the bot and its approver mentioned" "$bot_report" '🤖 app/dependabot, reviewed by <@U444>'
+
+# --- which Slack message is the report ----------------------------------------------
+# The workflow updates today's report in place and unpins the earlier ones, so it must find exactly its own.
+# The messages are the real output of format-slack-report.sh.
+msg() { jq -c --arg bot "$2" --arg ts "$3" '{bot_id: (if $bot == "" then null else $bot end), ts: $ts, blocks: .blocks}' <<< "$1"; }
+pick() { REPORT_TITLE="$1" BOT_ID="${2:-}" bash "$scripts/select-slack-report.sh" | paste -sd, -; }
+prefix_title=$(REPORT_TITLE="Stale Backport PRs Hub" bash "$scripts/format-slack-report.sh" <<< "$hub")
+other_text=$(jq -n '{blocks: [{type: "section", text: {type: "mrkdwn", text: "Why is the Stale Backport PRs report empty?"}}]}')
+msgs=$({
+  msg "$report" B1 9; msg "$report" B2 8; msg "$prefix_title" B1 7; msg "$report" "" 6
+  msg "$clean" B1 5; msg "$custom" B1 4; msg "$clean_custom" B1 3; msg "$other_text" B1 2
+} | jq -sc '.')
+check "default title: its report and its clean report, from any bot" "$(pick 'Stale Backport PRs' <<< "$msgs")" "9,8,5"
+check "default title, own bot only: another bot's report is ignored" "$(pick 'Stale Backport PRs' B1 <<< "$msgs")" "9,5"
+check "a title that continues the default one is not the default report" "$(pick 'Stale Backport PRs Hub' <<< "$msgs")" "7"
+check "custom title: its report and its clean report" "$(pick 'Stale Hub Backports' <<< "$msgs")" "4,3"
+check "a message that only mentions the title is not the report" "$(pick 'Stale Backport PRs' <<< "$msgs" | grep -c '2' || true)" "0"
+check "a user's message is never the report" "$(pick 'Stale Backport PRs' <<< "$msgs" | grep -c '6' || true)" "0"
+check "no messages: nothing is found" "$(pick 'Stale Backport PRs' <<< '[]')" ""
 
 # --- several repositories --------------------------------------------------------
 # camunda/alpha has two backports (#301, #302) of its original PR #500. camunda/beta has one backport (#301)

@@ -72,6 +72,10 @@ while IFS= read -r entry; do
   repo=$(jq -r ".[$group_idx].repository // \"unknown\"" "$TMPDIR_WORK/stale_data.json")
   orig_num=$(jq -r ".[$group_idx].original_pr_number // \"null\"" "$TMPDIR_WORK/stale_data.json")
   orig_title=$(jq -r ".[$group_idx].original_pr_title // \"Unknown\"" "$TMPDIR_WORK/stale_data.json")
+  # The title is written by a contributor and goes into a GitHub comment, where "@org/team" would notify the team.
+  # A zero-width space after the "@" keeps it as text.
+  zero_width_space='&#8203;'
+  orig_title="${orig_title//@/@"${zero_width_space}"}"
   orig_author=$(jq -r ".[$group_idx].original_pr_author // \"unknown\"" "$TMPDIR_WORK/stale_data.json")
 
   echo "" >&2

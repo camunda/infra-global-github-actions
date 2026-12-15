@@ -56,15 +56,23 @@ Test: [`.github/workflows/test-stale-backport-tracker.yml`](.github/workflows/te
 | `collect`: `stable/` and `self-managed/` prefixes, exact `target-branch`, threshold, backport authors, grouping and enrichment | camunda, camunda-hub | `run-tests.sh` "collect" checks, job `actions` |
 | `format-slack`: default and custom title, cc footer, clean report | same | `run-tests.sh` "format" checks, job `actions` |
 | `notify-github`: dry run (comment body, mentions), real writes, a failed comment or label fails the run | same | `run-tests.sh` "notify" checks, job `actions` |
+| `format-slack`: PR titles and names are escaped for Slack (`<!channel>` cannot ping, a title is cut at 60 characters before it is escaped); `notify-github`: an `@` in the original PR's title does not mention anyone | same | `run-tests.sh` "Slack markup" and "dry run" checks |
+| `format-slack`: the Slack user map (simple and rich format, a real-name key, the login first, `SLACK_USER_MAP_FILE` first, the list of users that could not be resolved, a bot's PR with its approvers) | same | `run-tests.sh` "Slack user map" checks |
+| `select-slack-report.sh`: the report is found by its first block, with the default or a custom title, as a report or a clean report; a longer title, another bot, a user and a message that only mentions the title are not the report; the output is the real output of `format-slack` | same | `run-tests.sh` "which Slack message is the report" checks |
+| `format-slack`: the 50-block Slack limit (at most 46 content blocks, the truncation notice, the 3 footer blocks) with and without group dividers | same | `run-tests.sh` "50 blocks" checks |
+| `collect`, `format-slack`, `notify-github`: several repositories, with the same original and backport PR numbers in each. One group per repository, repository-scoped comments, labels and report sections, a clean repository still listed | camunda | `run-tests.sh` "several repositories" checks |
+| `notify-github`: an old reminder is deleted and recreated (a failed delete fails the run and posts no duplicate), unreadable earlier comments fail the run without writes, a recent reminder only repairs a missing label | same | `run-tests.sh` "notify" checks |
 | `collect`: a PR by the backport author without a `Backport of #N` line is ignored | camunda-hub | `run-tests.sh` "collect" checks |
 | `collect`: camunda-hub's backport author (`camunda-hub-helper`) is found only through `backport_authors` | camunda-hub | `run-tests.sh` "collect" checks |
-| `notify-slack`: dry run tolerates a Vault failure, posts nothing and writes the summary | same | job `actions` |
+| `notify-slack`: dry run tolerates a Vault failure and posts nothing (the text of the summary is not asserted) | same | job `actions` |
 | A change to the reusable workflow is released: it must come with a change under `stale-backport-tracker/` | camunda, camunda-hub | job `release-guard` |
 
 Not covered, and an accepted risk pending sign-off by the maintainers:
 
 - The reusable workflow `.github/workflows/stale-backport-tracker.yml`: Vault and GitHub App token steps, the Slack find, update, pin and unpin calls, and the real `gh` and Slack API behaviour (the `base:` search qualifier was checked against camunda/camunda and camunda-hub and matches both `stable/` and `self-managed/`; the post-filter stays as a safeguard). The Renovate bumps of `hashicorp/vault-action` and `slackapi/slack-github-action` are not automerged, because nothing here runs them against real Vault and Slack. Its `$/` references resolve only when a caller calls the workflow, not on this repository's pull requests (checked once from camunda/camunda, run 48300984775). It is verified by a `dry_run: true` run from each caller, which prints the Slack blocks to the job summary and writes nothing.
+- The `find-message`, update, post, pin and unpin steps of `notify-slack` against the real Slack API: the paging of `conversations.history` and the failure of a real run when Slack cannot be read or does not accept the report. Which message is the report is tested (`select-slack-report.sh`), the calls around it are not.
 - The real Slack API.
+
 ### Self-pinned actions (`camunda/infra-global-github-actions/*`)
 
 This repository's own workflows pin its actions as `@<sha> # <family>-X.Y.Z`; Renovate bumps them via `renovate-action-versions.json5`.

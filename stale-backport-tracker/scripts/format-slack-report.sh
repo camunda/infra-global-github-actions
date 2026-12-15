@@ -163,31 +163,37 @@ while IFS= read -r repo_name; do
       def slack_entry_for(login; name):
         ($smap[login] // null) // (if name then $smap[name] // null else null end);
       def slack_id_for(login; name): (slack_entry_for(login; name) | .slack_id // null);
+      # PR titles and names are written by contributors. Slack reads `<...>` as a mention or a link, so a title such
+      # as "<!channel>" would ping the whole channel. Slack asks for these three characters to be escaped.
+      def esc: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
 
       # For bot-authored PRs, show bot name + tagged approvers inline
       (if (.original_pr_author // "") | test("^app/") then
-        "🤖 \(.original_pr_author)" +
+        "🤖 \(.original_pr_author | esc)" +
         (if (.original_pr_approver_names // []) | length > 0 then
           ", reviewed by " + ([.original_pr_approver_names[] |
             if slack_id_for(.username; .name) then "<@\(slack_id_for(.username; .name))>"
-            elif .name then "@\(.name)"
-            else "@\(.username)" end
+            elif .name then "@\(.name | esc)"
+            else "@\(.username | esc)" end
           ] | join(", "))
         else "" end)
       else "" end) as $bot_info |
 
+      # The title is cut first and escaped after, so an escape sequence is never cut in half
+      (.original_pr_title // "Unknown" | (if length > 60 then .[:57] + "..." else . end) | esc) as $title |
+
       # Header with original PR — author mention inline for non-bot PRs
       "*Original PR:* " +
       (if .original_pr_url != "" then
-        ":pull-request-merged: <\(.original_pr_url)|#\(.original_pr_number // "?")> \(.original_pr_title // "Unknown" | if length > 60 then .[:57] + "..." else . end)"
+        ":pull-request-merged: <\(.original_pr_url)|#\(.original_pr_number // "?")> \($title)"
       else
-        ":pull-request-merged: #\(.original_pr_number // "?") — \(.original_pr_title // "Unknown" | if length > 60 then .[:57] + "..." else . end)"
+        ":pull-request-merged: #\(.original_pr_number // "?") — \($title)"
       end) + (if $bot_info != "" then "  · \($bot_info)"
       else
         (slack_id_for(.original_pr_author // ""; .original_pr_author_name // null)) as $sid |
         if $sid then "  <@\($sid)>"
-        elif ((.original_pr_author_name // "") != "") then "  @\(.original_pr_author_name)"
-        elif ((.original_pr_author // "") != "") then "  \(.original_pr_author)"
+        elif ((.original_pr_author_name // "") != "") then "  @\(.original_pr_author_name | esc)"
+        elif ((.original_pr_author // "") != "") then "  \(.original_pr_author | esc)"
         else "" end
       end) + "\n" +
       "*Stale backports:*\n" +

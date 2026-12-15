@@ -102,33 +102,61 @@ runs:
 
   - name: Find existing Slack message to update
     id: find-message
-    # Read-only (conversations.history, pins.list), so it also runs in a dry run.
-    continue-on-error: true
+    # Read-only (auth.test, conversations.history, pins.list), so it also runs in a dry run. A real run fails when
+    # the history cannot be read (missing scope, bot not in the channel, rate limit): without it the report is not
+    # found, and posting would create a duplicate, so nothing is posted and the run must not look green.
+    continue-on-error: ${{ inputs.dry-run == 'true' }}
     shell: bash
     env:
       SLACK_BOT_TOKEN: ${{ steps.secrets.outputs.SLACK_BOT_TOKEN }}
       SLACK_CHANNEL: ${{ steps.channel.outputs.id }}
       REPORT_TITLE: ${{ inputs.report-title }}
+      ACTION_PATH: ${{ github.action_path }}
     run: |
-      # Look for the bot's most recent report message posted today (since midnight UTC)
+      # The bot's own ID, so the report of another bot with a similar title is never taken for ours.
+      bot_id=$(curl -s -H "Authorization: Bearer ${SLACK_BOT_TOKEN}" "https://slack.com/api/auth.test" | jq -r '.bot_id // ""')
+      echo "Bot ID: ${bot_id:-unknown}" >&2
+      echo "bot_id=$bot_id" >> "$GITHUB_OUTPUT"
+
+      # Look for the bot's most recent report posted today (since midnight UTC), page by page until it is found.
       oldest=$(date -u -d 'today 00:00:00' +%s 2>/dev/null || date -u -v0H -v0M -v0S +%s)
-      response=$(curl -s \
-        -H "Authorization: Bearer ${SLACK_BOT_TOKEN}" \
-        "https://slack.com/api/conversations.history?channel=${SLACK_CHANNEL}&oldest=${oldest}&limit=50")
+      cursor=""
+      message_ts=""
+      api_ok="false"
+      api_error="none"
+      for page in 1 2 3 4 5 6 7 8 9 10; do
+        extra=()
+        [[ -z "$cursor" ]] || extra=(--data-urlencode "cursor=${cursor}")
+        response=$(curl -s -G \
+          -H "Authorization: Bearer ${SLACK_BOT_TOKEN}" \
+          --data-urlencode "channel=${SLACK_CHANNEL}" \
+          --data-urlencode "oldest=${oldest}" \
+          --data-urlencode "limit=200" \
+          ${extra[@]+"${extra[@]}"} \
+          "https://slack.com/api/conversations.history")
 
-      # Debug: show API status
-      echo "API ok: $(echo "$response" | jq -r '.ok')" >&2
-      echo "API error: $(echo "$response" | jq -r '.error // "none"')" >&2
-      echo "Messages count: $(echo "$response" | jq '[(.messages // [])] | length')" >&2
-      echo "api_ok=$(echo "$response" | jq -r '.ok // "false"')" >> "$GITHUB_OUTPUT"
-      echo "api_error=$(echo "$response" | jq -r '.error // "none"')" >> "$GITHUB_OUTPUT"
+        # Debug: show API status
+        api_ok=$(echo "$response" | jq -r '.ok // "false"')
+        api_error=$(echo "$response" | jq -r '.error // "none"')
+        echo "Page $page: API ok: $api_ok, error: $api_error, messages: $(echo "$response" | jq '(.messages // []) | length')" >&2
+        [[ "$api_ok" == "true" ]] || break
 
-      # Find the most recent message from this bot containing the report title
-      message_ts=$(echo "$response" | jq -r --arg title "$REPORT_TITLE" '
-        [(.messages // [])[] | select(
-          .bot_id != null and
-          (.blocks[]?.text?.text? // "" | ascii_downcase | contains($title | ascii_downcase))
-        )] | first | .ts // ""')
+        # The most recent report of this bot with this title
+        message_ts=$(echo "$response" | jq -c '.messages // []' | BOT_ID="$bot_id" bash "${ACTION_PATH}/../scripts/select-slack-report.sh" | sed -n 1p)
+        [[ -z "$message_ts" ]] || break
+
+        cursor=$(echo "$response" | jq -r '.response_metadata.next_cursor // ""')
+        [[ -n "$cursor" ]] || break
+      done
+
+      echo "api_ok=$api_ok" >> "$GITHUB_OUTPUT"
+      echo "api_error=$api_error" >> "$GITHUB_OUTPUT"
+
+      if [[ "$api_ok" != "true" ]]; then
+        # Not found is not the same as not readable: do not set `found`, so nothing is posted.
+        echo "::error::Could not read the Slack history ($api_error), so the report was not delivered" >&2
+        exit 1
+      fi
 
       if [[ -n "$message_ts" ]]; then
         echo "Found existing message: $message_ts — will update" >&2
@@ -189,6 +217,7 @@ runs:
       } >> "$GITHUB_STEP_SUMMARY"
 
   - name: Update existing Slack message
+    id: update-message
     if: inputs.dry-run != 'true' && steps.find-message.outputs.found == 'true'
     uses: slackapi/slack-github-action@0d95c9a7becc1e6e297d76df9bc735c44f4cbcbc  # v3.0.5
     continue-on-error: true
@@ -232,6 +261,26 @@ runs:
         text: "Stale backport report"
         blocks: ${{ inputs.blocks }}
 
+  # slack-github-action does not fail a step when Slack answers with an error, and both steps above are
+  # `continue-on-error`. Without this check a rejected report (bot not allowed to post, channel archived, ...)
+  # would leave the run green and the report lost.
+  - name: Fail when Slack did not accept the report
+    if: inputs.dry-run != 'true' && (steps.find-message.outputs.found == 'true' || steps.find-message.outputs.found == 'false')
+    shell: bash
+    env:
+      FOUND: ${{ steps.find-message.outputs.found }}
+      UPDATE_RESPONSE: ${{ steps.update-message.outputs.response }}
+      POST_RESPONSE: ${{ steps.post-message.outputs.response }}
+    run: |
+      if [[ "$FOUND" == "true" ]]; then action="update"; response="$UPDATE_RESPONSE"; else action="post"; response="$POST_RESPONSE"; fi
+      ok=$(echo "$response" | jq -r '.ok // "false"' 2>/dev/null || echo "false")
+      if [[ "$ok" != "true" ]]; then
+        error=$(echo "$response" | jq -r '.error // "no response"' 2>/dev/null || echo "no response")
+        echo "::error::Slack did not accept the report ($action: $error)" >&2
+        exit 1
+      fi
+      echo "Slack accepted the report ($action)" >&2
+
   - name: Pin new Slack message
     id: pin-new
     if: inputs.dry-run != 'true' && inputs.pin-report == 'true' && steps.find-message.outputs.found != 'true'
@@ -267,6 +316,8 @@ runs:
       SLACK_CHANNEL: ${{ steps.channel.outputs.id }}
       REPORT_TITLE: ${{ inputs.report-title }}
       NEW_TS: ${{ steps.pin-new.outputs.ts || steps.find-message.outputs.message_ts }}
+      BOT_ID: ${{ steps.find-message.outputs.bot_id }}
+      ACTION_PATH: ${{ github.action_path }}
     run: |
       pinned=$(curl -s \
         -H "Authorization: Bearer ${SLACK_BOT_TOKEN}" \
@@ -283,13 +334,10 @@ runs:
         echo "Current report is not pinned — keeping earlier reports" >&2
         exit 0
       fi
-      echo "$pinned" | jq -r --arg title "$REPORT_TITLE" --arg new "$NEW_TS" '
-        [(.items // [])[] | select(
-          .type == "message" and
-          .message.ts != $new and
-          .message.bot_id != null and
-          (.message.blocks[]?.text?.text? // "" | ascii_downcase | contains($title | ascii_downcase))
-        ) | .message.ts] | .[]' | while read -r ts; do
+      # The pinned reports of this bot with this title, except the current one
+      echo "$pinned" | jq -c '[(.items // [])[] | select(.type == "message") | .message]' \
+        | BOT_ID="$BOT_ID" bash "${ACTION_PATH}/../scripts/select-slack-report.sh" \
+        | { grep -vxF "$NEW_TS" || true; } | while read -r ts; do
         echo "Unpinning old message: $ts" >&2
         resp=$(curl -s -X POST "https://slack.com/api/pins.remove" \
           -H "Authorization: Bearer ${SLACK_BOT_TOKEN}" \
