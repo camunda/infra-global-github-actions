@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.1.6 (2026-12-19)
+
+## What's Changed
+* feat(rerun-failed-run)!: default Vault auth to JWT by @kellervater in https://github.com/camunda/infra-global-github-actions/pull/943
+* ci: add pull requests assigned to Monorepo OS pilot users to its board by @cmur2 in https://github.com/camunda/infra-global-github-actions/pull/946
+* feat!: remove the AppRole inputs from the Vault login actions by @kellervater in https://github.com/camunda/infra-global-github-actions/pull/949
+* chore: release main by @infra-releases[bot] in https://github.com/camunda/infra-global-github-actions/pull/947
+* feat(add-to-monorepo-os): add Distributed Systems to the pilot roster by @cmur2 in https://github.com/camunda/infra-global-github-actions/pull/950
+* chore: release main by @infra-releases[bot] in https://github.com/camunda/infra-global-github-actions/pull/951
+* fix(add-to-monorepo-os): retry backfill searches GitHub rate-limits by @cmur2 in https://github.com/camunda/infra-global-github-actions/pull/953
+* feat(build-docker-image): add tags input to override the default tag rules by @Kerruba in https://github.com/camunda/infra-global-github-actions/pull/948
+* chore: release main by @infra-releases[bot] in https://github.com/camunda/infra-global-github-actions/pull/954
+* chore(renovate): pause HashiCorp updates until key rotation is confirmed by @Kerruba in https://github.com/camunda/infra-global-github-actions/pull/965
+* chore(deps): update dependency camunda/infra-global-github-actions/configure-maintenance-pull-request to v1.0.3 by @renovate[bot] in https://github.com/camunda/infra-global-github-actions/pull/956
+* chore(deps): update quay.io/argoproj/argocd docker tag to v3.6.6 by @renovate[bot] in https://github.com/camunda/infra-global-github-actions/pull/960
+* chore(deps): update dependency fossas/fossa-cli to v3.24.0 by @renovate[bot] in https://github.com/camunda/infra-global-github-actions/pull/963
+* chore(deps): update actions/setup-node action to v7.2.0 by @renovate[bot] in https://github.com/camunda/infra-global-github-actions/pull/961
+* chore(deps): update clowdhaus/argo-cd-action action to v4.2.1 by @renovate[bot] in https://github.com/camunda/infra-global-github-actions/pull/955
+* chore(deps): update dependency fossas/fossa-cli to v3.24.1 by @renovate[bot] in https://github.com/camunda/infra-global-github-actions/pull/968
+* chore(deps): update googleapis/release-please-action action to v5.0.4 by @renovate[bot] in https://github.com/camunda/infra-global-github-actions/pull/969
+* chore(deps): update actions/create-github-app-token action to v3.5.0 by @renovate[bot] in https://github.com/camunda/infra-global-github-actions/pull/971
+* chore(deps): update google-github-actions/auth action to v3.1.0 by @renovate[bot] in https://github.com/camunda/infra-global-github-actions/pull/972
+* chore(deps): update mikefarah/yq action to v4.55.1 by @renovate[bot] in https://github.com/camunda/infra-global-github-actions/pull/973
+* chore(deps): update pre-commit hook renovatebot/pre-commit-hooks to v45.43.4 by @renovate[bot] in https://github.com/camunda/infra-global-github-actions/pull/974
+* chore(deps): update dependency camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets to v2 by @renovate[bot] in https://github.com/camunda/infra-global-github-actions/pull/976
+
+
+**Full Changelog**: https://github.com/camunda/infra-global-github-actions/compare/pull-request-1.1.5...pull-request-1.1.6
+
 ## 1.1.5 (2026-12-02)
 
 ## What's Changed
