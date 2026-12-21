@@ -1,0 +1,65 @@
+name: Generate the stale backport tracker's GitHub token
+
+description: >-
+  Wraps generate-github-app-token-from-vault-secrets with a pinned release, so the helper's version is part of this
+  package. When the helper is released, Renovate bumps the pin below, which changes stale-backport-tracker/, and
+  release-please releases the tracker with it. Calling the helper with `$/` from the workflow would instead keep
+  tracker callers on the old helper until an unrelated tracker release.
+
+inputs:
+  github-app-id-vault-key:
+    description: Vault key of the GitHub App's ID
+    required: true
+  github-app-id-vault-path:
+    description: Vault path of the GitHub App's ID
+    required: true
+  github-app-private-key-vault-key:
+    description: Vault key of the GitHub App's private key
+    required: true
+  github-app-private-key-vault-path:
+    description: Vault path of the GitHub App's private key
+    required: true
+  vault-url:
+    description: Vault address
+    required: true
+  vault-jwt-role:
+    description: Vault JWT role
+    required: true
+  vault-jwt-path:
+    description: Vault JWT auth path
+    required: true
+  vault-jwt-audience:
+    description: Audience of the GitHub OIDC token used to log in to Vault
+    required: true
+  owner:
+    description: Owner of the GitHub App installation. Empty for the current repository's owner.
+    required: false
+    default: ""
+  repositories:
+    description: Comma-separated repository names the token is limited to. Empty for the current repository.
+    required: false
+    default: ""
+
+outputs:
+  token:
+    description: The generated GitHub token
+    value: ${{ steps.github-token.outputs.token }}
+
+runs:
+  using: composite
+  steps:
+  - name: Generate GitHub token
+    id: github-token
+    uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@21e0a6167d8da9a1da3d5e186e345c89b638ea3d  # generate-github-app-token-from-vault-secrets-2.0.0
+    with:
+      github-app-id-vault-key: ${{ inputs.github-app-id-vault-key }}
+      github-app-id-vault-path: ${{ inputs.github-app-id-vault-path }}
+      github-app-private-key-vault-key: ${{ inputs.github-app-private-key-vault-key }}
+      github-app-private-key-vault-path: ${{ inputs.github-app-private-key-vault-path }}
+      vault-auth-method: jwt
+      vault-auth-jwt-role: ${{ inputs.vault-jwt-role }}
+      vault-auth-jwt-path: ${{ inputs.vault-jwt-path }}
+      vault-auth-jwt-audience: ${{ inputs.vault-jwt-audience }}
+      vault-url: ${{ inputs.vault-url }}
+      owner: ${{ inputs.owner }}
+      repositories: ${{ inputs.repositories }}
