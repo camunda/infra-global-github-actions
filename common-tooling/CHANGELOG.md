@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.13 (2026-12-26)
+
+## What's Changed
+* chore(deps): update s4u/setup-maven-action action to v1.23.0 by @renovate[bot] in https://github.com/camunda/infra-global-github-actions/pull/975
+* chore(deps): update quay.io/argoproj/argocd docker tag to v3.6.7 by @renovate[bot] in https://github.com/camunda/infra-global-github-actions/pull/970
+* chore(deps): update dependency camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets to v2.0.1 by @renovate[bot] in https://github.com/camunda/infra-global-github-actions/pull/979
+* chore(deps): update pre-commit hook renovatebot/pre-commit-hooks to v45.54.0 by @renovate[bot] in https://github.com/camunda/infra-global-github-actions/pull/980
+
+
+**Full Changelog**: https://github.com/camunda/infra-global-github-actions/compare/common-tooling-1.0.12...common-tooling-1.0.13
+
 ## 1.0.12 (2026-12-19)
 
 ## What's Changed
