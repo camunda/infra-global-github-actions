@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.6 (2026-12-27)
+
+## What's Changed
+* chore(deps): update s4u/setup-maven-action action to v1.23.0 by @renovate[bot] in https://github.com/camunda/infra-global-github-actions/pull/975
+* chore(deps): update quay.io/argoproj/argocd docker tag to v3.6.7 by @renovate[bot] in https://github.com/camunda/infra-global-github-actions/pull/970
+* chore(deps): update dependency camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets to v2.0.1 by @renovate[bot] in https://github.com/camunda/infra-global-github-actions/pull/979
+* chore(deps): update pre-commit hook renovatebot/pre-commit-hooks to v45.54.0 by @renovate[bot] in https://github.com/camunda/infra-global-github-actions/pull/980
+* chore(deps): update pre-commit hook renovatebot/pre-commit-hooks to v45.55.0 by @renovate[bot] in https://github.com/camunda/infra-global-github-actions/pull/981
+* chore(deps): update amannn/action-semantic-pull-request action to v6.1.5 by @renovate[bot] in https://github.com/camunda/infra-global-github-actions/pull/982
+
+
+**Full Changelog**: https://github.com/camunda/infra-global-github-actions/compare/preview-env-1.1.5...preview-env-1.1.6
+
 ## 1.1.5 (2026-12-19)
 
 ## What's Changed
