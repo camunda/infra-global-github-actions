@@ -13,4 +13,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - name: Validate PR title
-      uses: camunda/infra-global-github-actions/teams/infra/pull-request/validate-title@405ecc95af077cd030bfe3249511e802fd9e4585 # pull-request-1.1.3
+      uses: camunda/infra-global-github-actions/teams/infra/pull-request/validate-title@94bbc8482e0d9d29f2fc0ef6bef61c223fbc50b4 # pull-request-1.1.7
