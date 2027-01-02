@@ -18,7 +18,7 @@ jobs:
       contents: read
     container:
       # Same Renovate version as the renovate-config-validator hook in .pre-commit-config.yaml
-      image: ghcr.io/renovatebot/renovate:44.257.6@sha256:6a036e222c8b172734be034d22d3df96d73a4e701a38bd14ea1bb97887705e75
+      image: ghcr.io/renovatebot/renovate:45.61.1@sha256:b9f0b3aee4b8e1202fd71071ebd7b6157ec515eb9b1799a7ce1f0d4ae67fdd72
       # The image runs as uid 12021, which cannot write the runner's workspace mount.
       options: --user root
     steps:
